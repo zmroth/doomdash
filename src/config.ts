@@ -1,0 +1,105 @@
+// ── World ──
+export const GRID_SIZE = 12;
+export const CELL_SIZE = 40;
+export const ROAD_WIDTH = 10;
+export const WORLD_SIZE = GRID_SIZE * CELL_SIZE; // 480 units
+
+// ── Buildings ──
+export const MIN_BUILDING_HEIGHT = 20;
+export const MAX_BUILDING_HEIGHT = 120;
+
+// ── Restaurants ──
+export const RESTAURANT_NAMES = [
+  'In-N-Outbreak',
+  'Burger Kill',
+  'McDeads',
+  'Taco Hell',
+  "Doomino's Pizza",
+] as const;
+
+export const RESTAURANT_COLORS = [
+  0xff3333, // red
+  0xff8800, // orange
+  0xffff00, // yellow
+  0xff00ff, // magenta
+  0x00ff88, // teal
+];
+
+// ── Car ──
+export const ENGINE_POWER = 80;
+export const BRAKE_POWER = 120;
+export const STEER_SPEED = 2.5;
+export const MAX_SPEED = 45;
+export const DRAG_COEFFICIENT = 0.98;
+export const CAR_WIDTH = 2.2;
+export const CAR_LENGTH = 4.5;
+export const CAR_HEIGHT = 1.8;
+
+// ── Camera ──
+export const CAMERA_DISTANCE = 14;
+export const CAMERA_HEIGHT = 8;
+export const CAMERA_LOOK_AHEAD = 6;
+export const CAMERA_SMOOTHING = 0.08;
+
+// ── Zombies ──
+export const ZOMBIE_COUNT = 80;
+export const ZOMBIE_WALK_SPEED = 5;
+export const ZOMBIE_SPRINT_SPEED = 12;
+export const ZOMBIE_SPRINT_DURATION = 2.5;
+export const ZOMBIE_WAKE_THRESHOLD = 0.2;
+export const ZOMBIE_ALERT_DELAY = 0.15;
+export const ZOMBIE_CHASE_RANGE = 60;
+export const ZOMBIE_CALM_TIME = 15;
+export const ZOMBIE_ALERT_CALM_TIME = 8;
+export const SWARM_KILL_COUNT = 3;
+export const SWARM_KILL_RADIUS = 15;
+export const CHAIN_REACTION_RADIUS = 12;
+export const CHAIN_REACTION_DELAY = 0.15;
+
+// ── Noise ──
+export const MAX_NOISE_RADIUS = 30;
+export const SPEED_NOISE_FACTOR = 0.5;
+export const BRAKE_NOISE_FACTOR = 0.8;
+export const COLLISION_NOISE = 1.0;
+export const HORN_NOISE = 1.0;
+
+// ── Delivery ──
+export const STARTING_STARS = 3.0;
+export const STAR_GAIN_MIN = 0.3;
+export const STAR_GAIN_MAX = 0.5;
+export const STAR_LOSS = 0.5;
+export const DEACTIVATION_THRESHOLD = 3.0;
+export const CONSECUTIVE_MISS_LIMIT = 2;
+export const VIP_STAR_THRESHOLD = 5.0;
+export const ORDER_ACCEPT_TIME = 10;
+
+// Order tiers
+export interface OrderTier {
+  minStars: number;
+  maxStars: number;
+  time: number;
+  minPay: number;
+  maxPay: number;
+  risk: string;
+}
+
+export const ORDER_TIERS: OrderTier[] = [
+  { minStars: 1.0, maxStars: 3.5, time: 90, minPay: 15, maxPay: 25, risk: 'LOW' },
+  { minStars: 3.5, maxStars: 4.0, time: 75, minPay: 25, maxPay: 40, risk: 'MEDIUM' },
+  { minStars: 4.0, maxStars: 4.5, time: 60, minPay: 40, maxPay: 60, risk: 'HIGH' },
+  { minStars: 4.5, maxStars: 5.0, time: 45, minPay: 60, maxPay: 100, risk: 'EXTREME' },
+];
+
+// ── Rendering ──
+export const RENDER_WIDTH = 960;
+export const RENDER_HEIGHT = 540;
+export const FOG_NEAR = 60;
+export const FOG_FAR = 200;
+export const FOG_COLOR = 0x0a0a1e; // dark blue night sky, NOT black
+
+// ── Obstacles ──
+export const OBSTACLE_DENSITY = 0.2;
+
+// ── Rival ──
+export const RIVAL_SPEED = 35;
+export const RIVAL_NOISE = 0.9;

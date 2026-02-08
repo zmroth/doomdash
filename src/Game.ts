@@ -1,0 +1,481 @@
+import * as THREE from 'three';
+import {
+  FOG_COLOR,
+  FOG_NEAR,
+  FOG_FAR,
+  WORLD_SIZE,
+  ROAD_WIDTH,
+  SWARM_KILL_COUNT,
+  SWARM_KILL_RADIUS,
+} from './config.ts';
+import { generateCity, type CityData } from './world/CityGenerator.ts';
+import { updateStreetlights, resetStreetlightCount } from './world/Streetlight.ts';
+import { PlayerCar } from './entities/PlayerCar.ts';
+import { ZombieManager } from './entities/ZombieManager.ts';
+import { NoiseSystem } from './systems/NoiseSystem.ts';
+import { CollisionSystem } from './systems/CollisionSystem.ts';
+import { DeliverySystem } from './systems/DeliverySystem.ts';
+import { CameraController } from './graphics/CameraController.ts';
+import { PostProcessing } from './graphics/PostProcessing.ts';
+import { Effects } from './graphics/Effects.ts';
+import { HUD } from './ui/HUD.ts';
+import { Minimap } from './ui/Minimap.ts';
+import { GPSArrow } from './ui/GPSArrow.ts';
+import { RivalDriver } from './entities/RivalDriver.ts';
+import { getRandomMessage } from './ui/Notifications.ts';
+import { createSkyDome, updateSkyDome } from './graphics/SkyDome.ts';
+import { AudioManager } from './audio/AudioManager.ts';
+import { distance2D } from './utils/math.ts';
+
+const RIVAL_NOISE_RADIUS = 25;
+
+export type GameState = 'TITLE' | 'PLAYING' | 'GAME_OVER' | 'WIN';
+export type GameOverReason = 'zombies' | 'deactivated';
+
+export class Game {
+  // Three.js core
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+
+  // Systems
+  private cameraController: CameraController;
+  private postProcessing: PostProcessing;
+  private effects: Effects;
+  private noiseSystem!: NoiseSystem;
+  private collisionSystem!: CollisionSystem;
+  private deliverySystem!: DeliverySystem;
+
+  // Entities
+  private player!: PlayerCar;
+  private zombieManager!: ZombieManager;
+  private rivalDriver!: RivalDriver;
+
+  // Minimap + GPS Arrow
+  private minimap!: Minimap;
+  private gpsArrow!: GPSArrow;
+
+  // Sky
+  private skyDome!: THREE.Group;
+
+  // World
+  private city!: CityData;
+
+  // UI
+  private hud: HUD;
+
+  // Audio
+  private audio = new AudioManager();
+
+  // State
+  state: GameState = 'TITLE';
+  private gameOverReason: GameOverReason = 'zombies';
+  private time = 0;
+  private deathTimer = 0;
+  private lastTime = 0;
+  private notificationTimer = 0;
+  private lastNotifCategory = '';
+  private nearMissCooldown = 0;
+  private lastDeliveryState = '';
+  private lastChasingCount = 0;
+  private hornWasActive = false;
+  private hintTimers: number[] = [];
+  private hintsShown = false;
+
+  constructor(canvas: HTMLCanvasElement) {
+    // Renderer
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(1);
+    this.renderer.shadowMap.enabled = false;
+    this.renderer.setClearColor(FOG_COLOR);
+    // Use sRGB for proper color rendering
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    // Scene
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
+    this.scene.background = new THREE.Color(FOG_COLOR);
+
+    // Camera
+    this.camera = new THREE.PerspectiveCamera(
+      60,
+      window.innerWidth / window.innerHeight,
+      0.5,
+      250
+    );
+
+    // ── LIGHTING ──
+    // The #1 issue was everything being pitch black. These lights are BRIGHT.
+    // The atmosphere comes from fog at distance, not from darkness up close.
+
+    // Strong ambient so you can always see nearby geometry
+    const ambient = new THREE.AmbientLight(0x8899bb, 3.0);
+    this.scene.add(ambient);
+
+    // Hemisphere for sky/ground color tones (blue sky, warm ground bounce)
+    const hemi = new THREE.HemisphereLight(0x6688bb, 0x334455, 2.0);
+    this.scene.add(hemi);
+
+    // Directional "moonlight" - gives buildings shadows and definition
+    const moon = new THREE.DirectionalLight(0xaabbcc, 1.5);
+    moon.position.set(50, 100, 30);
+    this.scene.add(moon);
+
+    // Graphics
+    this.cameraController = new CameraController(this.camera);
+    this.postProcessing = new PostProcessing(this.renderer);
+    this.effects = new Effects(this.scene);
+
+    // HUD
+    this.hud = new HUD(
+      () => this.startGame(),
+      () => this.restartGame()
+    );
+
+    // Window resize
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Show title
+    this.hud.showTitle();
+  }
+
+  private startGame(): void {
+    this.state = 'PLAYING';
+    this.time = 0;
+    this.deathTimer = 0;
+    this.lastChasingCount = 0;
+    this.hornWasActive = false;
+
+    // Init audio (requires user gesture - startGame is called from button click)
+    this.audio.init();
+    this.audio.resume();
+
+    // Clear scene - keep lights
+    for (const child of [...this.scene.children]) {
+      if (
+        child instanceof THREE.AmbientLight ||
+        child instanceof THREE.HemisphereLight ||
+        child instanceof THREE.DirectionalLight
+      ) {
+        continue;
+      }
+      this.scene.remove(child);
+    }
+
+    // Sky dome
+    this.skyDome = createSkyDome(this.scene);
+
+    // Generate city
+    resetStreetlightCount();
+    this.city = generateCity(this.scene, Math.floor(Math.random() * 10000));
+
+    // Player
+    this.player = new PlayerCar(this.scene);
+
+    // Zombies
+    this.zombieManager = new ZombieManager(this.scene, this.city);
+
+    // Rival driver
+    this.rivalDriver = new RivalDriver(this.scene);
+
+    // Systems
+    this.noiseSystem = new NoiseSystem();
+    this.collisionSystem = new CollisionSystem(this.city);
+    this.deliverySystem = new DeliverySystem(this.city, this.hud);
+
+    // Minimap + GPS Arrow
+    this.minimap = new Minimap(this.city);
+    this.gpsArrow = new GPSArrow(this.scene);
+
+    // Effects
+    this.effects.initRain(this.player.getPosition());
+
+    // HUD
+    this.hud.showPlaying();
+    this.deliverySystem.startOrderSelection();
+
+    // First-play contextual hints
+    if (!this.hintsShown) {
+      this.hintsShown = true;
+      this.hintTimers.forEach(clearTimeout);
+      this.hintTimers = [
+        window.setTimeout(() => {
+          this.hud.addNotification('TIP: Follow the GPS arrow above your car to find your destination.');
+        }, 8000),
+        window.setTimeout(() => {
+          this.hud.addNotification('TIP: Drive slower near the figures in the road. Noise wakes them.');
+        }, 20000),
+        window.setTimeout(() => {
+          this.hud.addNotification('TIP: If 3+ zombies surround you, it\'s game over. Stay quiet.');
+        }, 40000),
+      ];
+    }
+  }
+
+  private restartGame(): void {
+    this.hintTimers.forEach(clearTimeout);
+    this.hintTimers = [];
+    this.effects.dispose();
+    this.effects = new Effects(this.scene);
+    this.minimap?.dispose();
+    this.gpsArrow?.dispose();
+    this.startGame();
+  }
+
+  private gameOver(reason: GameOverReason): void {
+    this.state = 'GAME_OVER';
+    this.gameOverReason = reason;
+    this.hud.showGameOver(reason, this.deliverySystem.getEarnings());
+  }
+
+  private win(): void {
+    this.state = 'WIN';
+    this.hud.showWin(
+      this.deliverySystem.getEarnings(),
+      this.deliverySystem.getDeliveriesCompleted(),
+      this.deliverySystem.getStars()
+    );
+  }
+
+  update(timestamp: number): void {
+    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05);
+    this.lastTime = timestamp;
+    this.time += dt;
+
+    if (this.state !== 'PLAYING') {
+      this.postProcessing.render(this.scene, this.camera, this.time);
+      return;
+    }
+
+    // Player
+    this.player.update(dt);
+
+    // Clamp player to world bounds
+    const margin = ROAD_WIDTH;
+    this.player.physics.x = Math.max(margin, Math.min(WORLD_SIZE - margin, this.player.physics.x));
+    this.player.physics.z = Math.max(margin, Math.min(WORLD_SIZE - margin, this.player.physics.z));
+
+    // Noise
+    const noise = this.noiseSystem.calculateNoise(
+      this.player.physics.getAbsSpeed(),
+      this.player.physics.brakeIntensity,
+      false,
+      this.player.isHonking()
+    );
+
+    // Noise ring visualization
+    this.effects.updateNoiseRing(
+      this.player.physics.x,
+      this.player.physics.z,
+      noise.level,
+      noise.radius
+    );
+
+    // Collisions
+    const collisionHappened = this.collisionSystem.checkCarCollisions(
+      this.player.physics,
+      this.zombieManager
+    );
+    if (collisionHappened) {
+      this.cameraController.shake(0.5);
+      this.noiseSystem.triggerCollisionNoise();
+      this.audio.playCollision();
+      this.effects.spawnSparks(this.player.getPosition());
+    }
+
+    // Wake zombies from noise
+    this.zombieManager.checkNoiseWake(
+      this.player.physics.x,
+      this.player.physics.z,
+      noise.radius
+    );
+
+    // Update zombies
+    this.zombieManager.update(
+      this.player.physics.x,
+      this.player.physics.z,
+      dt
+    );
+
+    // Swarm check
+    const chasingNearby = this.zombieManager.countChasingNear(
+      this.player.physics.x,
+      this.player.physics.z,
+      SWARM_KILL_RADIUS
+    );
+
+    this.effects.setDanger(chasingNearby >= 2);
+
+    // Zombie groan when new chasers appear
+    if (chasingNearby > this.lastChasingCount && chasingNearby > 0) {
+      this.audio.playZombieGroan();
+    }
+    this.lastChasingCount = chasingNearby;
+
+    if (chasingNearby >= SWARM_KILL_COUNT) {
+      this.deathTimer += dt;
+      this.cameraController.shake(this.deathTimer * 2);
+      if (this.deathTimer >= 3) {
+        this.audio.playDeathSting();
+        this.gameOver('zombies');
+        return;
+      }
+    } else {
+      this.deathTimer = 0;
+    }
+
+    // Delivery system
+    this.deliverySystem.update(
+      this.player.physics.x,
+      this.player.physics.z,
+      dt
+    );
+
+    if (this.deliverySystem.isDeactivated()) {
+      this.audio.playFail();
+      this.gameOver('deactivated');
+      return;
+    }
+
+    if (this.deliverySystem.isVipComplete()) {
+      this.audio.playDelivery();
+      this.win();
+      return;
+    }
+
+    // GPS Arrow - point toward current delivery target
+    const target = this.deliverySystem.getCurrentTarget();
+    if (target) {
+      this.gpsArrow.setTarget(target.x, target.z, target.phase);
+    } else {
+      this.gpsArrow.clearTarget();
+    }
+    this.gpsArrow.update(this.player.physics.x, this.player.physics.z, dt);
+
+    // Near-miss detection - Crazy Taxi style
+    this.nearMissCooldown -= dt;
+    if (this.zombieManager.lastNearMissCount > 0 && this.nearMissCooldown <= 0) {
+      const count = this.zombieManager.lastNearMissCount;
+      if (count >= 3) {
+        this.hud.showPopup('INSANE!', '#ff00ff', 'So many close calls!');
+      } else if (count >= 2) {
+        this.hud.showPopup('CLOSE CALL!', '#ff8800');
+      } else {
+        this.hud.showPopup('NEAR MISS!', '#ffff00');
+      }
+      this.nearMissCooldown = 3; // don't spam
+    }
+
+    // Horn audio
+    const honking = this.player.isHonking();
+    if (honking && !this.hornWasActive) {
+      this.audio.playHorn();
+    }
+    this.hornWasActive = honking;
+
+    // Delivery state change popups + audio
+    const currentDeliveryState = this.deliverySystem.getState();
+    if (currentDeliveryState !== this.lastDeliveryState) {
+      if (currentDeliveryState === 'DELIVERING' && this.lastDeliveryState === 'PICKING_UP') {
+        this.hud.showPopup('PICKED UP!', '#00ff66', 'Now deliver it!');
+        this.audio.playPickup();
+        this.effects.screenFlash('#00ff66');
+      }
+      if (currentDeliveryState === 'IDLE' && this.lastDeliveryState === 'DELIVERING') {
+        this.audio.playDelivery();
+        this.effects.screenFlash('#ffaa00');
+      }
+      if (currentDeliveryState === 'IDLE' && this.lastDeliveryState === 'FAILED') {
+        this.audio.playFail();
+      }
+      this.lastDeliveryState = currentDeliveryState;
+    }
+
+    // Camera
+    this.cameraController.update(
+      this.player.getPosition(),
+      this.player.physics.rotation,
+      this.player.physics.getAbsSpeed(),
+      dt
+    );
+
+    // Sky dome follows camera so it never clips
+    this.skyDome.position.set(this.player.physics.x, 0, this.player.physics.z);
+    updateSkyDome(this.skyDome, this.time);
+
+    // Streetlights
+    updateStreetlights(this.city.streetlights, this.time);
+
+    // Rival driver
+    this.rivalDriver.update(dt);
+    if (this.rivalDriver.isActive()) {
+      this.zombieManager.checkNoiseWake(
+        this.rivalDriver.x,
+        this.rivalDriver.z,
+        RIVAL_NOISE_RADIUS
+      );
+    }
+
+    // Noise system cooldown
+    this.noiseSystem.update(dt);
+
+    // Effects (sparks, rain)
+    this.effects.updateAll(dt);
+    this.effects.updateRain(this.player.getPosition(), dt);
+
+    // Minimap
+    this.minimap.update(
+      this.player.physics.x,
+      this.player.physics.z,
+      this.player.physics.rotation,
+      this.zombieManager.zombies,
+      this.deliverySystem
+    );
+
+    // Engine audio + drift screech + speed effects
+    const speed = this.player.physics.getAbsSpeed();
+    this.audio.updateEngine(speed);
+    this.audio.updateDrift(this.player.physics.driftAmount);
+    this.effects.updateSpeedLines(speed, this.player.getPosition(), this.player.physics.rotation, dt);
+
+    // Passive-aggressive notifications
+    this.notificationTimer -= dt;
+    if (this.notificationTimer <= 0) {
+      this.notificationTimer = 15 + Math.random() * 20;
+      let category: 'speed' | 'idle' | 'zombieNear' | 'generic' = 'generic';
+      if (this.player.physics.getAbsSpeed() > 35) category = 'speed';
+      else if (this.player.physics.getAbsSpeed() < 2) category = 'idle';
+      else if (chasingNearby > 0) category = 'zombieNear';
+      if (category !== this.lastNotifCategory || category === 'generic') {
+        this.hud.addNotification(getRandomMessage(category));
+        this.audio.playNotification();
+        this.lastNotifCategory = category;
+      }
+    }
+
+    // HUD updates
+    this.hud.updateNoise(noise.level);
+    this.hud.updateSpeed(this.player.physics.getAbsSpeed());
+
+    // Render
+    this.postProcessing.render(this.scene, this.camera, this.time);
+  }
+
+  start(): void {
+    this.lastTime = performance.now();
+    const loop = (timestamp: number) => {
+      this.update(timestamp);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+}
