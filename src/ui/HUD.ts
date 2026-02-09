@@ -15,6 +15,7 @@ export class HUD {
   private damageEl: HTMLElement | null = null;
   private popupContainer: HTMLElement;
   private tutorialPage = 0;
+  private activeTimers: number[] = [];
 
   constructor(
     private onStart: () => void,
@@ -609,13 +610,13 @@ export class HUD {
     el.innerHTML = `<span class="notif-icon">${isWarning ? '&#9888;' : '&#9679;'}</span> ${text}`;
     this.notificationsEl.appendChild(el);
 
-    setTimeout(() => {
+    this.activeTimers.push(window.setTimeout(() => {
       el.classList.add('fading');
-    }, 3200);
+    }, 3200));
 
-    setTimeout(() => {
+    this.activeTimers.push(window.setTimeout(() => {
       el.remove();
-    }, 4000);
+    }, 4000));
   }
 
   showPopup(text: string, color: string = '#00ff66', subtext?: string): void {
@@ -626,16 +627,20 @@ export class HUD {
     el.innerHTML = text + (subtext ? `<div class="popup-sub">${subtext}</div>` : '');
     this.popupContainer.appendChild(el);
 
-    setTimeout(() => {
+    this.activeTimers.push(window.setTimeout(() => {
       el.classList.add('fade-out');
-    }, 1200);
+    }, 1200));
 
-    setTimeout(() => {
+    this.activeTimers.push(window.setTimeout(() => {
       el.remove();
-    }, 2000);
+    }, 2000));
   }
 
   private clearAll(): void {
+    // Clear all pending timers to prevent stale DOM operations
+    for (const id of this.activeTimers) clearTimeout(id);
+    this.activeTimers = [];
+
     this.titleEl?.remove();
     this.titleEl = null;
     this.tutorialEl?.remove();

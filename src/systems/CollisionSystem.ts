@@ -87,10 +87,14 @@ export class CollisionSystem {
       }
     }
 
-    // Car vs obstacles - MUCH smaller hitboxes, more forgiving
+    // Car vs obstacles - compute rotated AABB for accurate collision
     for (const o of this.city.obstacles) {
-      const oHalfW = o.width * 0.35;
-      const oHalfD = o.depth * 0.35;
+      const baseHW = o.width * 0.35;
+      const baseHD = o.depth * 0.35;
+      const cosO = Math.abs(Math.cos(o.rotation));
+      const sinO = Math.abs(Math.sin(o.rotation));
+      const oHalfW = cosO * baseHW + sinO * baseHD;
+      const oHalfD = sinO * baseHW + cosO * baseHD;
       if (this.pushOut(car, o.x, o.z, oHalfW, oHalfD, 0.7)) {
         collided = true;
       }
@@ -110,10 +114,14 @@ export class CollisionSystem {
       }
     }
 
-    // Car vs parked cars - slightly forgiving hitboxes
+    // Car vs parked cars - compute rotated AABB for accurate collision
     for (const pc of this.city.parkedCars) {
-      const pcHalfW = pc.width * 0.4;
-      const pcHalfD = pc.depth * 0.4;
+      const baseHW = pc.width * 0.4;
+      const baseHD = pc.depth * 0.4;
+      const cosP = Math.abs(Math.cos(pc.rotation));
+      const sinP = Math.abs(Math.sin(pc.rotation));
+      const pcHalfW = cosP * baseHW + sinP * baseHD;
+      const pcHalfD = sinP * baseHW + cosP * baseHD;
       if (this.pushOut(car, pc.x, pc.z, pcHalfW, pcHalfD, 0.4)) {
         collided = true;
       }

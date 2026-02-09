@@ -73,6 +73,9 @@ export class RoadNetwork {
       }
     }
 
+    // Verify global connectivity via BFS and restore segments if needed
+    this.ensureConnectivity();
+
     // Create intersection nodes
     for (let row = 0; row <= GRID_SIZE; row++) {
       this.nodes[row] = [];
@@ -238,6 +241,113 @@ export class RoadNetwork {
     return this.countNodeConnections(row, col) > 0;
   }
 
+  /** BFS from (0,0) to ensure all nodes with connections are reachable.
+   *  Restores removed segments to reconnect isolated components. */
+  private ensureConnectivity(): void {
+    const visited = Array.from({ length: GRID_SIZE + 1 }, () =>
+      new Array(GRID_SIZE + 1).fill(false)
+    );
+    const queue: [number, number][] = [[0, 0]];
+    visited[0][0] = true;
+
+    while (queue.length > 0) {
+      const [r, c] = queue.shift()!;
+      // Right
+      if (c < GRID_SIZE && this.hSegments[r][c] && !visited[r][c + 1]) {
+        visited[r][c + 1] = true;
+        queue.push([r, c + 1]);
+      }
+      // Left
+      if (c > 0 && this.hSegments[r][c - 1] && !visited[r][c - 1]) {
+        visited[r][c - 1] = true;
+        queue.push([r, c - 1]);
+      }
+      // Down
+      if (r < GRID_SIZE && this.vSegments[r][c] && !visited[r + 1][c]) {
+        visited[r + 1][c] = true;
+        queue.push([r + 1, c]);
+      }
+      // Up
+      if (r > 0 && this.vSegments[r - 1][c] && !visited[r - 1][c]) {
+        visited[r - 1][c] = true;
+        queue.push([r - 1, c]);
+      }
+    }
+
+    // Find unreachable nodes that have connections and restore a path
+    for (let r = 0; r <= GRID_SIZE; r++) {
+      for (let c = 0; c <= GRID_SIZE; c++) {
+        if (!visited[r][c] && this.countNodeConnections(r, c) > 0) {
+          // Restore segments toward (0,0) until connected to visited set
+          this.restorePath(r, c, visited);
+        }
+      }
+    }
+  }
+
+  /** Restore segments from an isolated node toward the visited set */
+  private restorePath(
+    startR: number,
+    startC: number,
+    visited: boolean[][]
+  ): void {
+    let r = startR;
+    let c = startC;
+    const maxSteps = GRID_SIZE * 2;
+    for (let step = 0; step < maxSteps; step++) {
+      if (visited[r][c]) {
+        // Re-BFS from here to mark newly connected nodes
+        const queue: [number, number][] = [[r, c]];
+        while (queue.length > 0) {
+          const [nr, nc] = queue.shift()!;
+          if (nc < GRID_SIZE && this.hSegments[nr][nc] && !visited[nr][nc + 1]) {
+            visited[nr][nc + 1] = true;
+            queue.push([nr, nc + 1]);
+          }
+          if (nc > 0 && this.hSegments[nr][nc - 1] && !visited[nr][nc - 1]) {
+            visited[nr][nc - 1] = true;
+            queue.push([nr, nc - 1]);
+          }
+          if (nr < GRID_SIZE && this.vSegments[nr][nc] && !visited[nr + 1][nc]) {
+            visited[nr + 1][nc] = true;
+            queue.push([nr + 1, nc]);
+          }
+          if (nr > 0 && this.vSegments[nr - 1][nc] && !visited[nr - 1][nc]) {
+            visited[nr - 1][nc] = true;
+            queue.push([nr - 1, nc]);
+          }
+        }
+        return;
+      }
+      visited[r][c] = true;
+
+      // Move toward center of grid (likely to hit visited nodes faster)
+      const midR = Math.floor(GRID_SIZE / 2);
+      const midC = Math.floor(GRID_SIZE / 2);
+      const dr = Math.sign(midR - r);
+      const dc = Math.sign(midC - c);
+
+      // Prefer vertical then horizontal movement
+      if (dr !== 0) {
+        const segR = dr > 0 ? r : r - 1;
+        if (segR >= 0 && segR < GRID_SIZE) {
+          this.vSegments[segR][c] = true;
+          r += dr;
+          continue;
+        }
+      }
+      if (dc !== 0) {
+        const segC = dc > 0 ? c : c - 1;
+        if (segC >= 0 && segC < GRID_SIZE) {
+          this.hSegments[r][segC] = true;
+          c += dc;
+          continue;
+        }
+      }
+      break;
+    }
+  }
+
   /** Check if a horizontal road segment exists at grid position */
   hasHSegment(row: number, col: number): boolean {
     return this.hSegments[row]?.[col] ?? false;
@@ -315,11 +425,37 @@ export class RoadNetwork {
   }
 
   isOnRoad(x: number, z: number): boolean {
-    const nearestCol = Math.round(x / CELL_SIZE) * CELL_SIZE;
-    const nearestRow = Math.round(z / CELL_SIZE) * CELL_SIZE;
-    return (
-      Math.abs(x - nearestCol) < ROAD_WIDTH / 2 ||
-      Math.abs(z - nearestRow) < ROAD_WIDTH / 2
-    );
+    const halfRoad = ROAD_WIDTH / 2;
+
+    // Check horizontal road: nearest row grid line
+    const nearestRow = Math.round(z / CELL_SIZE);
+    const rowZ = nearestRow * CELL_SIZE;
+    if (Math.abs(z - rowZ) < halfRoad) {
+      // Which horizontal segment? col = floor(x / CELL_SIZE)
+      const col = Math.floor(x / CELL_SIZE);
+      if (col >= 0 && col < GRID_SIZE && this.hSegments[nearestRow]?.[col]) {
+        return true;
+      }
+    }
+
+    // Check vertical road: nearest column grid line
+    const nearestCol = Math.round(x / CELL_SIZE);
+    const colX = nearestCol * CELL_SIZE;
+    if (Math.abs(x - colX) < halfRoad) {
+      // Which vertical segment? row = floor(z / CELL_SIZE)
+      const row = Math.floor(z / CELL_SIZE);
+      if (row >= 0 && row < GRID_SIZE && this.vSegments[row]?.[nearestCol]) {
+        return true;
+      }
+    }
+
+    // Check intersection: near both a row and col grid line with any segment
+    if (Math.abs(x - colX) < halfRoad && Math.abs(z - rowZ) < halfRoad) {
+      if (this.countNodeConnections(nearestRow, nearestCol) > 0) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }

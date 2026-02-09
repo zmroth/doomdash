@@ -34,6 +34,8 @@ export class PlayerCar {
   private tireSmokeGeo: THREE.BufferGeometry;
   private tireSmokeParticles: { x: number; y: number; z: number; life: number; vx: number; vz: number }[] = [];
   private maxSmokeParticles = 30;
+  private smokeSpawnAccum = 0;
+  private tireSmokeSpawnAccum = 0;
 
   constructor(private scene: THREE.Scene) {
     this.physics = new CarPhysics();
@@ -273,29 +275,42 @@ export class PlayerCar {
       this.frontBumper.rotation.x = 0.4;
     }
 
-    // Engine smoke when damaged > 40%
+    // Engine smoke when damaged > 40% - dt-based spawn rate
     if (dmg > 0.4) {
-      this.spawnEngineSmoke(dmg);
+      this.smokeSpawnAccum += dt;
+      const smokeInterval = 0.05 / dmg; // more damage = faster spawns
+      while (this.smokeSpawnAccum >= smokeInterval) {
+        this.smokeSpawnAccum -= smokeInterval;
+        this.spawnEngineSmoke();
+      }
+    } else {
+      this.smokeSpawnAccum = 0;
     }
     this.updateEngineSmoke(dt);
 
     this.lastDamage = dmg;
 
-    // Tire smoke when drifting or handbraking at speed
+    // Tire smoke when drifting or handbraking at speed - dt-based spawn rate
     const shouldSmoke = (
       this.physics.driftAmount > 0.2 ||
       (brake > 0 && this.physics.getAbsSpeed() > 15) ||
       (handbrake && this.physics.getAbsSpeed() > 8)
     );
     if (shouldSmoke) {
-      this.spawnTireSmoke();
+      this.tireSmokeSpawnAccum += dt;
+      const tireInterval = 0.05;
+      while (this.tireSmokeSpawnAccum >= tireInterval) {
+        this.tireSmokeSpawnAccum -= tireInterval;
+        this.spawnTireSmoke();
+      }
+    } else {
+      this.tireSmokeSpawnAccum = 0;
     }
     this.updateTireSmoke(dt);
   }
 
-  private spawnEngineSmoke(damage: number): void {
+  private spawnEngineSmoke(): void {
     if (this.smokeData.length >= this.maxSmoke) return;
-    if (Math.random() > damage) return; // more smoke = more damage
 
     // Spawn from hood area
     const sinR = Math.sin(this.physics.rotation);

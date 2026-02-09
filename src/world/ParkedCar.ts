@@ -7,6 +7,7 @@ export interface ParkedCarData {
   z: number;
   width: number;
   depth: number;
+  rotation: number;
   mesh: THREE.Group;
 }
 
@@ -146,5 +147,5 @@ export function createParkedCar(
   group.rotation.y = rotation;
   scene.add(group);
 
-  return { x, z, width, depth, mesh: group };
+  return { x, z, width, depth, rotation, mesh: group };
 }

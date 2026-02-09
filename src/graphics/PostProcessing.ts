@@ -70,6 +70,13 @@ export class PostProcessing {
     this.postScene.add(quad);
   }
 
+  resize(width: number, height: number): void {
+    const aspect = width / height;
+    const newWidth = Math.floor(RENDER_HEIGHT * aspect);
+    this.renderTarget.setSize(newWidth, RENDER_HEIGHT);
+    this.postMaterial.uniforms.u_resolution.value.set(newWidth, RENDER_HEIGHT);
+  }
+
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, time: number): void {
     this.postMaterial.uniforms.u_time.value = time;
 

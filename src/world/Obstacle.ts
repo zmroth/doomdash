@@ -7,6 +7,7 @@ export interface ObstacleData {
   z: number;
   width: number;
   depth: number;
+  rotation: number;
   mesh: THREE.Mesh;
 }
 
@@ -135,5 +136,5 @@ export function createObstacle(
   }
 
   scene.add(mesh);
-  return { x, z, width, depth, mesh };
+  return { x, z, width, depth, rotation: mesh.rotation.y, mesh };
 }
