@@ -82,11 +82,12 @@ export class CarPhysics {
     const gripRecovery = handbrake ? 0.65 : (brakeInput > 0 ? 0.85 : 0.92);
     this.driftAngle = lerp(this.driftAngle, 0, 1 - Math.pow(gripRecovery, dt * 60));
 
-    // Add new drift from steering
-    if (absSpeed > 8) {
+    // Add new drift from steering (gradual falloff below speed 8 instead of hard cutoff)
+    const driftSpeedFactor = clamp(absSpeed / 8, 0, 1);
+    if (driftSpeedFactor > 0) {
       // Handbrake amplifies drift buildup by 3x
       const driftMult = handbrake ? 3.0 : 1.0;
-      this.driftAngle += driftBuild * Math.sign(steerInput) * dt * 3 * driftMult;
+      this.driftAngle += driftBuild * Math.sign(steerInput) * dt * 3 * driftMult * driftSpeedFactor;
       // Handbrake allows bigger drift angles
       const maxDrift = handbrake ? 0.8 : 0.5;
       this.driftAngle = clamp(this.driftAngle, -maxDrift, maxDrift);

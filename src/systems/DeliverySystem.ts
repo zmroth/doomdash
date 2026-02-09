@@ -46,6 +46,7 @@ export class DeliverySystem {
   private currentOrder: Order | null = null;
   private orderTimer = 0;
   private isVipOrder = false;
+  private nextOrderDelay = 0; // dt-based timer to replace setTimeout
 
   constructor(
     private city: CityData,
@@ -120,8 +121,8 @@ export class DeliverySystem {
       timeLimit,
       payout,
       risk: isVip ? 'VIP' : tier.risk,
-      restaurantX: restaurant.x,
-      restaurantZ: restaurant.z,
+      restaurantX: restaurant.pickupX,
+      restaurantZ: restaurant.pickupZ,
       deliveryX: dp.x,
       deliveryZ: dp.z,
     };
@@ -137,7 +138,21 @@ export class DeliverySystem {
   }
 
   update(playerX: number, playerZ: number, dt: number): void {
-    if (this.state === 'ORDER_SELECT' || this.state === 'IDLE') return;
+    // Tick next-order delay timer (replaces setTimeout for game-state safety)
+    if (this.nextOrderDelay > 0) {
+      this.nextOrderDelay -= dt;
+      if (this.nextOrderDelay <= 0) {
+        // Transition FAILED → IDLE, then trigger next order
+        if (this.state === 'FAILED') {
+          this.state = 'IDLE';
+        }
+        if (this.state === 'IDLE' && !this.deactivated && !this.vipComplete) {
+          this.startOrderSelection();
+        }
+      }
+    }
+
+    if (this.state === 'ORDER_SELECT' || this.state === 'IDLE' || this.state === 'FAILED') return;
     if (!this.currentOrder) return;
 
     this.orderTimer = Math.max(0, this.orderTimer - dt);
@@ -159,7 +174,8 @@ export class DeliverySystem {
         dist
       );
 
-      if (dist < this.city.restaurants[this.currentOrder.restaurantIndex].pickupRadius) {
+      const restaurant = this.city.restaurants[this.currentOrder.restaurantIndex];
+      if (dist < restaurant.pickupRadius) {
         this.state = 'DELIVERING';
         this.hud.addNotification('Food picked up! Deliver it now!');
       }
@@ -215,13 +231,7 @@ export class DeliverySystem {
 
     this.currentOrder = null;
     this.state = 'IDLE';
-
-    // Next order after a beat
-    setTimeout(() => {
-      if (this.state === 'IDLE' && !this.deactivated && !this.vipComplete) {
-        this.startOrderSelection();
-      }
-    }, 2000);
+    this.nextOrderDelay = 2.0;
   }
 
   private failDelivery(): void {
@@ -237,17 +247,7 @@ export class DeliverySystem {
 
     this.currentOrder = null;
     this.state = 'FAILED'; // Set FAILED first so Game.ts can detect the transition for audio
-
-    setTimeout(() => {
-      this.state = 'IDLE';
-      if (!this.deactivated) {
-        setTimeout(() => {
-          if (this.state === 'IDLE' && !this.deactivated) {
-            this.startOrderSelection();
-          }
-        }, 1500);
-      }
-    }, 500);
+    this.nextOrderDelay = 2.0; // total delay before next order (replaces nested setTimeout)
   }
 
   isDeactivated(): boolean {

@@ -161,7 +161,7 @@ export class Zombie {
 
         if (dist > 0.5) {
           // Sprint burst when first waking - much faster initial chase
-          this.sprintTimer -= dt;
+          this.sprintTimer = Math.max(0, this.sprintTimer - dt);
           const currentSpeed = this.sprintTimer > 0 ? ZOMBIE_SPRINT_SPEED : ZOMBIE_WALK_SPEED;
           const moveSpeed = currentSpeed * dt;
           this.x += (dx / dist) * moveSpeed;

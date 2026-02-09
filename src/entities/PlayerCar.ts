@@ -9,16 +9,8 @@ export class PlayerCar {
   headlightLeft: THREE.SpotLight;
   headlightRight: THREE.SpotLight;
 
-  // Input state
-  private keys = {
-    forward: false,
-    backward: false,
-    left: false,
-    right: false,
-    brake: false,
-    handbrake: false,
-    horn: false,
-  };
+  // Input state - track individual key codes to handle WASD + Arrow overlap
+  private pressedKeys = new Set<string>();
 
   private tailLightMat: THREE.MeshLambertMaterial;
   private wheels: THREE.Mesh[] = [];
@@ -212,41 +204,28 @@ export class PlayerCar {
   }
 
   private onKey(code: string, down: boolean): void {
-    switch (code) {
-      case 'KeyW':
-      case 'ArrowUp':
-        this.keys.forward = down;
-        break;
-      case 'KeyS':
-      case 'ArrowDown':
-        this.keys.backward = down;
-        break;
-      case 'KeyA':
-      case 'ArrowLeft':
-        this.keys.left = down;
-        break;
-      case 'KeyD':
-      case 'ArrowRight':
-        this.keys.right = down;
-        break;
-      case 'ShiftLeft':
-      case 'ShiftRight':
-        this.keys.brake = down;
-        break;
-      case 'Space':
-        this.keys.handbrake = down;
-        break;
-      case 'KeyH':
-        this.keys.horn = down;
-        break;
+    if (down) {
+      this.pressedKeys.add(code);
+    } else {
+      this.pressedKeys.delete(code);
     }
   }
 
+  private keyActive(...codes: string[]): boolean {
+    return codes.some((c) => this.pressedKeys.has(c));
+  }
+
   update(dt: number): void {
-    const accel = (this.keys.forward ? 1 : 0) + (this.keys.backward ? -1 : 0);
-    const steer = (this.keys.left ? 1 : 0) + (this.keys.right ? -1 : 0);
-    const brake = this.keys.brake ? 1 : 0;
-    const handbrake = this.keys.handbrake;
+    const forward = this.keyActive('KeyW', 'ArrowUp');
+    const backward = this.keyActive('KeyS', 'ArrowDown');
+    const left = this.keyActive('KeyA', 'ArrowLeft');
+    const right = this.keyActive('KeyD', 'ArrowRight');
+    const braking = this.keyActive('ShiftLeft', 'ShiftRight');
+    const handbrake = this.keyActive('Space');
+
+    const accel = (forward ? 1 : 0) + (backward ? -1 : 0);
+    const steer = (left ? 1 : 0) + (right ? -1 : 0);
+    const brake = braking ? 1 : 0;
 
     this.physics.update(accel, steer, brake, handbrake, dt);
 
@@ -418,11 +397,11 @@ export class PlayerCar {
   }
 
   isHonking(): boolean {
-    return this.keys.horn;
+    return this.keyActive('KeyH');
   }
 
   isHandbraking(): boolean {
-    return this.keys.handbrake;
+    return this.keyActive('Space');
   }
 
   getPosition(): THREE.Vector3 {

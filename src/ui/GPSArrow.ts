@@ -129,9 +129,9 @@ export class GPSArrow {
     const bobY = Math.sin(this.time * 3) * 0.3;
     this.group.position.set(arrowX, 5 + bobY, arrowZ);
 
-    // Rotate to point toward target
-    const dx = this.targetX - playerX;
-    const dz = this.targetZ - playerZ;
+    // Rotate to point toward target (from arrow position, not player position)
+    const dx = this.targetX - arrowX;
+    const dz = this.targetZ - arrowZ;
     const angle = Math.atan2(dx, dz);
     this.group.rotation.y = angle;
 

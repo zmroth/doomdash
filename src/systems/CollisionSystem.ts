@@ -11,24 +11,67 @@ const CELL_COLLISION_HALF = (CELL_SIZE - ROAD_WIDTH) / 2 - CELL_COLLISION_MARGIN
 export class CollisionSystem {
   constructor(private city: CityData) {}
 
+  /** Rotation-aware OBB vs AABB collision using Separating Axis Theorem.
+   *  Tests 4 axes: world X, world Z, car-local right, car-local forward. */
   private pushOut(car: CarPhysics, cx: number, cz: number, halfW: number, halfD: number, speedRetain: number): boolean {
     const carHalfW = CAR_WIDTH / 2;
     const carHalfL = CAR_LENGTH / 2;
+    // Car's right direction: (cos(r), -sin(r)); forward: (sin(r), cos(r))
+    const cos = Math.cos(car.rotation);
+    const sin = Math.sin(car.rotation);
 
-    const overlapX = carHalfW + halfW - Math.abs(car.x - cx);
-    const overlapZ = carHalfL + halfD - Math.abs(car.z - cz);
+    // Vector from obstacle center to car center
+    const dx = car.x - cx;
+    const dz = car.z - cz;
 
-    if (overlapX > 0 && overlapZ > 0) {
-      if (overlapX < overlapZ) {
-        const sign = car.x > cx ? 1 : -1;
-        car.collide(sign * overlapX, 0, speedRetain);
-      } else {
-        const sign = car.z > cz ? 1 : -1;
-        car.collide(0, sign * overlapZ, speedRetain);
-      }
-      return true;
+    // Axis 1: World X — car's projected half-extent on world X axis
+    const carExtX = Math.abs(cos) * carHalfW + Math.abs(sin) * carHalfL;
+    const sepX = Math.abs(dx) - carExtX - halfW;
+    if (sepX > 0) return false;
+
+    // Axis 2: World Z
+    const carExtZ = Math.abs(sin) * carHalfW + Math.abs(cos) * carHalfL;
+    const sepZ = Math.abs(dz) - carExtZ - halfD;
+    if (sepZ > 0) return false;
+
+    // Axis 3: Car's right direction (cos, -sin)
+    const dCarX = dx * cos - dz * sin;
+    const obstExtCarX = Math.abs(cos) * halfW + Math.abs(sin) * halfD;
+    const sepCarX = Math.abs(dCarX) - carHalfW - obstExtCarX;
+    if (sepCarX > 0) return false;
+
+    // Axis 4: Car's forward direction (sin, cos)
+    const dCarZ = dx * sin + dz * cos;
+    const obstExtCarZ = Math.abs(sin) * halfW + Math.abs(cos) * halfD;
+    const sepCarZ = Math.abs(dCarZ) - carHalfL - obstExtCarZ;
+    if (sepCarZ > 0) return false;
+
+    // All axes overlap — find minimum overlap for push-out direction
+    const oWX = -sepX;
+    const oWZ = -sepZ;
+    const oCX = -sepCarX;
+    const oCZ = -sepCarZ;
+    const min = Math.min(oWX, oWZ, oCX, oCZ);
+
+    let pushX = 0, pushZ = 0;
+    if (min === oWX) {
+      pushX = Math.sign(dx) * oWX;
+    } else if (min === oWZ) {
+      pushZ = Math.sign(dz) * oWZ;
+    } else if (min === oCX) {
+      // Push along car's right axis, transformed to world
+      const s = Math.sign(dCarX);
+      pushX = cos * s * oCX;
+      pushZ = -sin * s * oCX;
+    } else {
+      // Push along car's forward axis, transformed to world
+      const s = Math.sign(dCarZ);
+      pushX = sin * s * oCZ;
+      pushZ = cos * s * oCZ;
     }
-    return false;
+
+    car.collide(pushX, pushZ, speedRetain);
+    return true;
   }
 
   checkCarCollisions(car: CarPhysics, zombieManager: ZombieManager): boolean {

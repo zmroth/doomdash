@@ -11,6 +11,8 @@ export interface RestaurantData {
   color: number;
   mesh: THREE.Group;
   pickupRadius: number;
+  pickupX: number;
+  pickupZ: number;
 }
 
 export function createRestaurant(
@@ -79,5 +81,7 @@ export function createRestaurant(
     color,
     mesh: group,
     pickupRadius: 8,
+    pickupX: x,
+    pickupZ: z - depth / 2 - 4,
   };
 }

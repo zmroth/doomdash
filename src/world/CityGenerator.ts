@@ -166,6 +166,7 @@ export function generateCity(scene: THREE.Scene, seed: number = 42): CityData {
   // Place obstacles on road segments - varied placement (sides, center, or offset)
   for (let row = 0; row <= GRID_SIZE; row++) {
     for (let col = 0; col < GRID_SIZE; col++) {
+      if (!roads.hasHSegment(row, col)) continue;
       if (rng.chance(OBSTACLE_DENSITY)) {
         const x = col * CELL_SIZE + rng.range(CELL_SIZE * 0.2, CELL_SIZE * 0.8);
         // Randomize across full road width: sides, center, or offset
@@ -184,6 +185,7 @@ export function generateCity(scene: THREE.Scene, seed: number = 42): CityData {
   }
   for (let col = 0; col <= GRID_SIZE; col++) {
     for (let row = 0; row < GRID_SIZE; row++) {
+      if (!roads.hasVSegment(row, col)) continue;
       if (rng.chance(OBSTACLE_DENSITY)) {
         const z = row * CELL_SIZE + rng.range(CELL_SIZE * 0.2, CELL_SIZE * 0.8);
         const placement = rng.next();
