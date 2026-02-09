@@ -42,7 +42,7 @@ export const CAMERA_LOOK_AHEAD = 6;
 export const CAMERA_SMOOTHING = 0.08;
 
 // ── Zombies ──
-export const ZOMBIE_COUNT = 80;
+export const ZOMBIE_COUNT = 120;
 export const ZOMBIE_WALK_SPEED = 5;
 export const ZOMBIE_SPRINT_SPEED = 12;
 export const ZOMBIE_SPRINT_DURATION = 2.5;
@@ -52,7 +52,7 @@ export const ZOMBIE_CHASE_RANGE = 60;
 export const ZOMBIE_CALM_TIME = 15;
 export const ZOMBIE_ALERT_CALM_TIME = 8;
 export const SWARM_KILL_COUNT = 3;
-export const SWARM_KILL_RADIUS = 15;
+export const SWARM_KILL_RADIUS = 20;
 export const CHAIN_REACTION_RADIUS = 12;
 export const CHAIN_REACTION_DELAY = 0.15;
 
@@ -65,8 +65,8 @@ export const HORN_NOISE = 1.0;
 
 // ── Delivery ──
 export const STARTING_STARS = 3.0;
-export const STAR_GAIN_MIN = 0.3;
-export const STAR_GAIN_MAX = 0.5;
+export const STAR_GAIN_MIN = 0.15;
+export const STAR_GAIN_MAX = 0.25;
 export const STAR_LOSS = 0.5;
 export const DEACTIVATION_THRESHOLD = 3.0;
 export const CONSECUTIVE_MISS_LIMIT = 2;

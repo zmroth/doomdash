@@ -235,5 +235,23 @@ export function generateCity(scene: THREE.Scene, seed: number = 42): CityData {
     }
   }
 
+  // World boundary walls - visible barriers at map edges
+  const wallMat = createPS1Material(0x444455, 0.05);
+  const wallHeight = 8;
+  const wallThick = 2;
+  const half = WORLD_SIZE / 2;
+  const wallConfigs = [
+    { x: half, z: -wallThick / 2, w: WORLD_SIZE + wallThick * 2, d: wallThick },     // north
+    { x: half, z: WORLD_SIZE + wallThick / 2, w: WORLD_SIZE + wallThick * 2, d: wallThick }, // south
+    { x: -wallThick / 2, z: half, w: wallThick, d: WORLD_SIZE + wallThick * 2 },     // west
+    { x: WORLD_SIZE + wallThick / 2, z: half, w: wallThick, d: WORLD_SIZE + wallThick * 2 }, // east
+  ];
+  for (const wc of wallConfigs) {
+    const geo = new THREE.BoxGeometry(wc.w, wallHeight, wc.d);
+    const wall = new THREE.Mesh(geo, wallMat);
+    wall.position.set(wc.x, wallHeight / 2, wc.z);
+    scene.add(wall);
+  }
+
   return { roads, buildings, restaurants, deliveryPoints, streetlights, obstacles, parkedCars };
 }

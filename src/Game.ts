@@ -31,7 +31,7 @@ import { distance2D } from './utils/math.ts';
 const RIVAL_NOISE_RADIUS = 25;
 
 export type GameState = 'TITLE' | 'PLAYING' | 'GAME_OVER' | 'WIN';
-export type GameOverReason = 'zombies' | 'deactivated';
+export type GameOverReason = 'zombies' | 'deactivated' | 'destroyed';
 
 export class Game {
   // Three.js core
@@ -294,6 +294,13 @@ export class Game {
       this.effects.spawnSparks(this.player.getPosition());
     }
 
+    // Car destroyed check
+    if (this.player.physics.isDestroyed()) {
+      this.audio.playDeathSting();
+      this.gameOver('destroyed');
+      return;
+    }
+
     // Wake zombies from noise
     this.zombieManager.checkNoiseWake(
       this.player.physics.x,
@@ -395,6 +402,13 @@ export class Game {
       if (currentDeliveryState === 'IDLE' && this.lastDeliveryState === 'DELIVERING') {
         this.audio.playDelivery();
         this.effects.screenFlash('#ffaa00');
+        // Escalation: spawn more zombies after each delivery
+        const waveSize = 5 + this.deliverySystem.getDeliveriesCompleted() * 2;
+        this.zombieManager.spawnWave(
+          Math.min(waveSize, 15),
+          this.player.physics.x,
+          this.player.physics.z
+        );
       }
       if (currentDeliveryState === 'IDLE' && this.lastDeliveryState === 'FAILED') {
         this.audio.playFail();
@@ -467,6 +481,7 @@ export class Game {
     // HUD updates
     this.hud.updateNoise(noise.level);
     this.hud.updateSpeed(this.player.physics.getAbsSpeed());
+    this.hud.updateDamage(this.player.physics.damage);
 
     // Render
     this.postProcessing.render(this.scene, this.camera, this.time);

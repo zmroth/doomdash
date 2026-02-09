@@ -978,6 +978,54 @@ body {
 }
 
 /* ═══════════════════════════════════════════
+   DAMAGE METER
+   ═══════════════════════════════════════════ */
+.damage-indicator {
+  position: absolute;
+  bottom: 20px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.damage-label {
+  font-size: 10px;
+  color: #667788;
+  letter-spacing: 1px;
+}
+
+.damage-meter {
+  width: 80px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.damage-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: #44aa66;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+.damage-bar-fill.warning {
+  background: #ffaa00;
+}
+
+.damage-bar-fill.critical {
+  background: #ff2244;
+  animation: damage-pulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes damage-pulse {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+/* ═══════════════════════════════════════════
    DANGER VIGNETTE
    ═══════════════════════════════════════════ */
 .danger-vignette {

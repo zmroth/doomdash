@@ -71,7 +71,11 @@ export class CarPhysics {
 
     // Steering - handbrake makes steering MUCH more responsive for sharp turns
     const steerMult = handbrake ? 2.5 : 1.0;
-    const effectiveSteer = steerInput * STEER_SPEED * steerMult * speedRatio * dt;
+    // Steering wobble at high damage - car pulls randomly
+    const wobble = this.damage > 0.5
+      ? Math.sin(performance.now() * 0.003 * (1 + this.damage * 3)) * this.damage * 0.3 * speedRatio
+      : 0;
+    const effectiveSteer = steerInput * STEER_SPEED * steerMult * speedRatio * dt + wobble * dt;
     this.rotation += effectiveSteer;
 
     // Drift mechanics
@@ -135,6 +139,10 @@ export class CarPhysics {
     this.speed *= Math.max(speedFactor, 0.5);
     // Collision kills drift
     this.driftAngle *= 0.3;
+  }
+
+  isDestroyed(): boolean {
+    return this.damage >= 1.0;
   }
 
   getAbsSpeed(): number {

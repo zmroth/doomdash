@@ -137,7 +137,17 @@ export class Minimap {
     const toMapX = (wx: number) => (wx - playerX + VIEW_RADIUS) * MAP_SCALE;
     const toMapY = (wz: number) => (wz - playerZ + VIEW_RADIUS) * MAP_SCALE;
 
-    // Active zombies - red dots
+    // Dormant zombies - dim dots so player can plan routes
+    ctx.fillStyle = 'rgba(255, 100, 100, 0.25)';
+    for (const z of zombies) {
+      if (z.isActive()) continue;
+      const mx = toMapX(z.x);
+      const my = toMapY(z.z);
+      if (mx < 0 || mx > MAP_SIZE || my < 0 || my > MAP_SIZE) continue;
+      ctx.fillRect(mx - 1, my - 1, 2, 2);
+    }
+
+    // Active zombies - bright red dots
     ctx.fillStyle = '#ff3333';
     for (const z of zombies) {
       if (!z.isActive()) continue;
@@ -145,7 +155,7 @@ export class Minimap {
       const my = toMapY(z.z);
       if (mx < -5 || mx > MAP_SIZE + 5 || my < -5 || my > MAP_SIZE + 5) continue;
       ctx.beginPath();
-      ctx.arc(mx, my, 2, 0, Math.PI * 2);
+      ctx.arc(mx, my, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
 

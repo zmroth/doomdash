@@ -12,6 +12,7 @@ export class HUD {
   private notificationsEl: HTMLElement;
   private noiseEl: HTMLElement | null = null;
   private speedEl: HTMLElement | null = null;
+  private damageEl: HTMLElement | null = null;
   private popupContainer: HTMLElement;
   private tutorialPage = 0;
 
@@ -258,6 +259,17 @@ export class HUD {
     this.speedEl.className = 'speed-display';
     this.speedEl.innerHTML = `<span class="speed-num">0</span><span class="speed-unit">MPH</span>`;
     this.container.appendChild(this.speedEl);
+
+    // Damage meter
+    this.damageEl = document.createElement('div');
+    this.damageEl.className = 'damage-indicator';
+    this.damageEl.innerHTML = `
+      <div class="damage-label">DMG</div>
+      <div class="damage-meter">
+        <div class="damage-bar-fill" style="width: 0%"></div>
+      </div>
+    `;
+    this.container.appendChild(this.damageEl);
   }
 
   showGameOver(reason: GameOverReason, earnings: number): void {
@@ -265,7 +277,34 @@ export class HUD {
     this.gameOverEl = document.createElement('div');
     this.gameOverEl.className = 'game-over';
 
-    if (reason === 'zombies') {
+    if (reason === 'destroyed') {
+      this.gameOverEl.innerHTML = `
+        <div class="go-screen">
+          <div class="go-glitch">VEHICLE TOTALED</div>
+          <div class="go-divider"></div>
+          <div class="go-body">
+            <div class="go-icon">&#128165;</div>
+            <p>Your vehicle has been classified as "beyond economical repair."</p>
+            <p class="go-small">Per your Independent Contractor Agreement, vehicle
+            maintenance is your responsibility. DOOMDASH is not liable for damage
+            sustained during deliveries, including but not limited to: collisions
+            with infrastructure, undead pedestrians, or rival contractors.</p>
+            <div class="go-stat-row">
+              <div class="go-stat">
+                <div class="go-stat-label">FINAL EARNINGS</div>
+                <div class="go-stat-value">$${earnings}</div>
+              </div>
+              <div class="go-stat">
+                <div class="go-stat-label">VEHICLE</div>
+                <div class="go-stat-value go-red">TOTALED</div>
+              </div>
+            </div>
+            <p class="go-footnote">A tow truck has been dispatched. ETA: 4-6 business days.</p>
+          </div>
+          <button id="restart-btn">LEASE NEW VEHICLE</button>
+        </div>
+      `;
+    } else if (reason === 'zombies') {
       this.gameOverEl.innerHTML = `
         <div class="go-screen">
           <div class="go-glitch">ROUTE TERMINATED</div>
@@ -542,6 +581,21 @@ export class HUD {
     }
   }
 
+  updateDamage(damage: number): void {
+    if (!this.damageEl) return;
+    const fill = this.damageEl.querySelector('.damage-bar-fill') as HTMLElement;
+    if (!fill) return;
+    const pct = Math.floor(damage * 100);
+    fill.style.width = pct + '%';
+    if (damage > 0.7) {
+      fill.className = 'damage-bar-fill critical';
+    } else if (damage > 0.4) {
+      fill.className = 'damage-bar-fill warning';
+    } else {
+      fill.className = 'damage-bar-fill';
+    }
+  }
+
   updateSpeed(speed: number): void {
     if (!this.speedEl) return;
     const mph = Math.floor(speed * 2.2);
@@ -598,5 +652,7 @@ export class HUD {
     this.noiseEl = null;
     this.speedEl?.remove();
     this.speedEl = null;
+    this.damageEl?.remove();
+    this.damageEl = null;
   }
 }

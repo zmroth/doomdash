@@ -76,6 +76,25 @@ export class ZombieManager {
     }
   }
 
+  /** Spawn additional zombies mid-game for escalation. Avoids player vicinity. */
+  spawnWave(count: number, playerX: number, playerZ: number): void {
+    let spawned = 0;
+    let attempts = 0;
+    while (spawned < count && attempts < count * 10) {
+      attempts++;
+      const x = Math.random() * WORLD_SIZE;
+      const z = Math.random() * WORLD_SIZE;
+      // Don't spawn near player
+      if (distance2D(x, z, playerX, playerZ) < 60) continue;
+      // Must be near a road line
+      const nearestCol = Math.round(x / CELL_SIZE) * CELL_SIZE;
+      const nearestRow = Math.round(z / CELL_SIZE) * CELL_SIZE;
+      if (Math.abs(x - nearestCol) > ROAD_WIDTH && Math.abs(z - nearestRow) > ROAD_WIDTH) continue;
+      this.zombies.push(new Zombie(x, z, this.scene));
+      spawned++;
+    }
+  }
+
   update(playerX: number, playerZ: number, dt: number): void {
     for (const zombie of this.zombies) {
       zombie.update(playerX, playerZ, dt);
