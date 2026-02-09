@@ -74,6 +74,7 @@ export function generateCity(scene: THREE.Scene, seed: number = 42): CityData {
       const roll = rng.next();
       if (roll < 0.10 && restaurantIndex < 5) {
         cellTypes[row][col] = 'restaurant';
+        restaurantIndex++;
       } else if (roll < 0.15) {
         cellTypes[row][col] = 'empty'; // parking lot
       } else if (roll < 0.20) {
@@ -85,7 +86,9 @@ export function generateCity(scene: THREE.Scene, seed: number = 42): CityData {
   }
 
   // Ensure we have exactly 5 restaurants
-  while (restaurantIndex < 5) {
+  let restAttempts = 0;
+  while (restaurantIndex < 5 && restAttempts < 500) {
+    restAttempts++;
     const row = rng.int(0, GRID_SIZE - 1);
     const col = rng.int(0, GRID_SIZE - 1);
     if (cellTypes[row][col] === 'building') {
@@ -101,7 +104,9 @@ export function generateCity(scene: THREE.Scene, seed: number = 42): CityData {
       if (cellTypes[row][col] === 'delivery') dpCount++;
     }
   }
-  while (dpCount < 6) {
+  let dpAttempts = 0;
+  while (dpCount < 6 && dpAttempts < 500) {
+    dpAttempts++;
     const row = rng.int(0, GRID_SIZE - 1);
     const col = rng.int(0, GRID_SIZE - 1);
     if (cellTypes[row][col] === 'building') {

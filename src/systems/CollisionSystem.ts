@@ -3,9 +3,10 @@ import type { CarPhysics } from '../entities/CarPhysics.ts';
 import type { ZombieManager } from '../entities/ZombieManager.ts';
 import type { CityData } from '../world/CityGenerator.ts';
 
-// Collision box fills the full cell between roads - prevents car from entering
-// the gap between roads and buildings (the "black void" bug)
-const CELL_COLLISION_HALF = (CELL_SIZE - ROAD_WIDTH) / 2;
+// Collision box fills the cell between roads with a margin so the car
+// doesn't phantom-collide when driving near the road edge
+const CELL_COLLISION_MARGIN = 1.5;
+const CELL_COLLISION_HALF = (CELL_SIZE - ROAD_WIDTH) / 2 - CELL_COLLISION_MARGIN;
 
 export class CollisionSystem {
   constructor(private city: CityData) {}
@@ -80,7 +81,7 @@ export class CollisionSystem {
       car.x, car.z, car.rotation, carHalfW, carHalfL
     );
     if (zombieHit) {
-      car.speed *= 0.7;
+      car.speed *= 0.92;
       collided = true;
     }
 

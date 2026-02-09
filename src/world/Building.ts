@@ -13,6 +13,7 @@ export interface BuildingData {
 
 // Shared window texture - created once, cloned per building for different repeats
 let baseWindowTexture: THREE.CanvasTexture | null = null;
+const clonedTextures: THREE.CanvasTexture[] = [];
 
 function getBaseWindowTexture(): THREE.CanvasTexture {
   if (baseWindowTexture) return baseWindowTexture;
@@ -172,10 +173,12 @@ function addWindowedBox(
   const diffuseTex = baseTex.clone();
   diffuseTex.repeat.set(width / 5, height / 4);
   diffuseTex.needsUpdate = true;
+  clonedTextures.push(diffuseTex);
 
   const emissiveTex = baseTex.clone();
   emissiveTex.repeat.set(width / 5, height / 4);
   emissiveTex.needsUpdate = true;
+  clonedTextures.push(emissiveTex);
 
   const mat = new THREE.MeshLambertMaterial({
     map: diffuseTex,
@@ -252,4 +255,11 @@ function addRooftopDetails(
       }
     }
   }
+}
+
+export function disposeBuildingTextures(): void {
+  for (const tex of clonedTextures) {
+    tex.dispose();
+  }
+  clonedTextures.length = 0;
 }

@@ -130,7 +130,9 @@ export class ZombieManager {
   }
 
   private triggerChainReaction(x: number, z: number, source: Zombie): void {
+    const MAX_CHAIN_QUEUE = 20;
     for (const zombie of this.zombies) {
+      if (this.chainQueue.length >= MAX_CHAIN_QUEUE) break;
       if (zombie === source || zombie.state !== 'DORMANT') continue;
 
       const dist = distance2D(zombie.x, zombie.z, x, z);

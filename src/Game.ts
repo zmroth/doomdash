@@ -10,6 +10,7 @@ import {
 } from './config.ts';
 import { generateCity, type CityData } from './world/CityGenerator.ts';
 import { updateStreetlights, resetStreetlightCount } from './world/Streetlight.ts';
+import { disposeBuildingTextures } from './world/Building.ts';
 import { PlayerCar } from './entities/PlayerCar.ts';
 import { ZombieManager } from './entities/ZombieManager.ts';
 import { NoiseSystem } from './systems/NoiseSystem.ts';
@@ -175,6 +176,7 @@ export class Game {
     this.skyDome = createSkyDome(this.scene);
 
     // Generate city
+    disposeBuildingTextures();
     resetStreetlightCount();
     this.city = generateCity(this.scene, Math.floor(Math.random() * 10000));
 
@@ -359,7 +361,7 @@ export class Game {
     } else {
       this.gpsArrow.clearTarget();
     }
-    this.gpsArrow.update(this.player.physics.x, this.player.physics.z, dt);
+    this.gpsArrow.update(this.player.physics.x, this.player.physics.z, this.player.physics.rotation, dt);
 
     // Near-miss detection - Crazy Taxi style
     this.nearMissCooldown -= dt;

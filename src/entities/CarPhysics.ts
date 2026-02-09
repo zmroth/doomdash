@@ -122,9 +122,9 @@ export class CarPhysics {
 
   /** Apply collision response - push out and reduce speed. Adds damage. */
   collide(pushX: number, pushZ: number, speedFactor: number = 0.3): void {
-    // Push out with extra margin to prevent getting wedged between colliders
-    this.x += pushX + Math.sign(pushX) * 0.2;
-    this.z += pushZ + Math.sign(pushZ) * 0.2;
+    // Push out with small margin to prevent getting wedged between colliders
+    this.x += pushX + Math.sign(pushX) * 0.05;
+    this.z += pushZ + Math.sign(pushZ) * 0.05;
 
     // Damage proportional to impact speed
     const impactSpeed = Math.abs(this.speed);

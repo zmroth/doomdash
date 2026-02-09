@@ -84,7 +84,7 @@ export class DeliverySystem {
     // Pick tier based on stars
     let tier = ORDER_TIERS[0];
     for (const t of ORDER_TIERS) {
-      if (this.stars >= t.minStars && this.stars < t.maxStars) {
+      if (this.stars >= t.minStars && this.stars <= t.maxStars) {
         tier = t;
       }
     }
@@ -96,18 +96,7 @@ export class DeliverySystem {
     const ri = Math.floor(Math.random() * this.city.restaurants.length);
     const restaurant = this.city.restaurants[ri];
 
-    // Pick a delivery point far enough from restaurant
-    let bestDpi = 0;
-    let bestDist = 0;
-    for (let i = 0; i < this.city.deliveryPoints.length; i++) {
-      const dp = this.city.deliveryPoints[i];
-      const dist = distance2D(restaurant.x, restaurant.z, dp.x, dp.z);
-      if (dist > bestDist) {
-        bestDist = dist;
-        bestDpi = i;
-      }
-    }
-    // Randomly pick from top half of farthest for variety
+    // Pick delivery point: randomly from top 3 farthest for variety
     const sortedDps = this.city.deliveryPoints
       .map((dp, i) => ({
         i,
