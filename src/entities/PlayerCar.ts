@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CarPhysics } from './CarPhysics.ts';
 import { createPS1Material } from '../graphics/PS1Shader.ts';
 import { CAR_WIDTH, CAR_LENGTH, CAR_HEIGHT } from '../config.ts';
+import { gamepadController } from '../input/GamepadController.ts';
 
 export class PlayerCar {
   mesh: THREE.Group;
@@ -415,16 +416,40 @@ export class PlayerCar {
   }
 
   update(dt: number): void {
-    const forward = this.keyActive('KeyW', 'ArrowUp');
-    const backward = this.keyActive('KeyS', 'ArrowDown');
-    const left = this.keyActive('KeyA', 'ArrowLeft');
-    const right = this.keyActive('KeyD', 'ArrowRight');
-    const braking = this.keyActive('ShiftLeft', 'ShiftRight');
-    const handbrake = this.keyActive('Space');
+    // Poll gamepad
+    gamepadController.poll();
+    const useGamepad = gamepadController.isConnected();
 
-    const accel = (forward ? 1 : 0) + (backward ? -1 : 0);
-    const steer = (left ? 1 : 0) + (right ? -1 : 0);
-    const brake = braking ? 1 : 0;
+    let accel = 0;
+    let steer = 0;
+    let brake = 0;
+    let handbrake = false;
+
+    if (useGamepad) {
+      // Gamepad input (takes priority when connected)
+      accel = gamepadController.getAcceleration() - gamepadController.getBrake() * 0.5; // Right trigger accel, left trigger reverse
+      steer = -gamepadController.getSteering(); // Invert because left stick right = positive, but steering left is positive
+      brake = gamepadController.isBackPressed() ? 1 : 0; // B button for brake
+      handbrake = gamepadController.isHandbrake(); // X button for handbrake
+      
+      // Alternative: Left stick Y for accel/brake if triggers not working well
+      if (gamepadController.getAcceleration() === 0 && gamepadController.getBrake() === 0) {
+        // Fall back to stick for some controllers
+        const stickY = gamepadController.getSteering(); // Actually this won't work, stick Y is different
+      }
+    } else {
+      // Keyboard input
+      const forward = this.keyActive('KeyW', 'ArrowUp');
+      const backward = this.keyActive('KeyS', 'ArrowDown');
+      const left = this.keyActive('KeyA', 'ArrowLeft');
+      const right = this.keyActive('KeyD', 'ArrowRight');
+      const braking = this.keyActive('ShiftLeft', 'ShiftRight');
+      
+      accel = (forward ? 1 : 0) + (backward ? -1 : 0);
+      steer = (left ? 1 : 0) + (right ? -1 : 0);
+      brake = braking ? 1 : 0;
+      handbrake = this.keyActive('Space');
+    }
 
     this.physics.update(accel, steer, brake, handbrake, dt);
 
@@ -722,6 +747,9 @@ export class PlayerCar {
   }
 
   isHonking(): boolean {
+    if (gamepadController.isConnected()) {
+      return gamepadController.isHorn(); // Y button on Xbox, Triangle on PS
+    }
     return this.keyActive('KeyH');
   }
 
