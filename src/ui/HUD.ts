@@ -58,6 +58,7 @@ export class HUD {
         </div>
         <div class="title-buttons">
           <button id="start-btn">ACCEPT TERMS &amp; START SHIFT</button>
+          <button id="level-select-btn" class="secondary">SELECT DELIVERY ZONE</button>
           <button id="howto-btn" class="secondary">DRIVER ONBOARDING</button>
         </div>
         <div class="title-tos">
@@ -77,6 +78,10 @@ export class HUD {
 
     this.titleEl.querySelector('#start-btn')!.addEventListener('click', () => {
       this.onStart();
+    });
+    this.titleEl.querySelector('#level-select-btn')?.addEventListener('click', () => {
+      // Trigger level select - this will be handled by Game.ts
+      document.dispatchEvent(new CustomEvent('showLevelSelect'));
     });
     this.titleEl.querySelector('#howto-btn')!.addEventListener('click', () => {
       this.showTutorial();

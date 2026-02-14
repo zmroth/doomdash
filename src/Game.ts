@@ -157,6 +157,11 @@ export class Game {
 
     // Show title
     this.hud.showTitle();
+
+    // Listen for level select event from HUD
+    document.addEventListener('showLevelSelect', () => {
+      this.showLevelSelect();
+    });
   }
 
   private startGame(): void {
