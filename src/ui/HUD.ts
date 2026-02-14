@@ -1,5 +1,6 @@
 import type { GameOverReason } from '../Game.ts';
 import type { Order } from '../systems/DeliverySystem.ts';
+import type { LevelInfo, LevelType } from '../systems/LevelManager.ts';
 
 export class HUD {
   private container: HTMLElement;
@@ -374,7 +375,7 @@ export class HUD {
     });
   }
 
-  showWin(earnings: number, deliveries: number, stars: number): void {
+  showWin(earnings: number, deliveries: number, stars: number, nextLevel?: LevelType | null, totalEarnings?: number): void {
     this.clearAll();
     this.winEl = document.createElement('div');
     this.winEl.className = 'win-screen';
@@ -393,6 +394,17 @@ export class HUD {
     const totalDeductions = platformFee + serviceFee + safetyFee + zombieInsurance +
       vehicleDepr + appMaintenance + surgeRecal + communityFund + techFee + convenienceCharge;
     const netPay = Math.max(0, earnings - totalDeductions);
+
+    // Level unlock message
+    let unlockMessage = '';
+    if (nextLevel) {
+      const levelNames: Record<LevelType, string> = {
+        city: 'Doom City',
+        beach: 'Sunset Beach',
+        mountain: 'Pine Peak',
+      };
+      unlockMessage = `<div class="win-unlock">🎉 NEW LOCATION UNLOCKED: ${levelNames[nextLevel]}! 🎉</div>`;
+    }
 
     this.winEl.innerHTML = `
       <div class="win-container">
@@ -659,5 +671,54 @@ export class HUD {
     this.speedEl = null;
     this.damageEl?.remove();
     this.damageEl = null;
+  }
+
+  showLevelSelect(levels: LevelInfo[], onSelect: (levelType: LevelType) => void): void {
+    this.clearAll();
+
+    const levelSelectEl = document.createElement('div');
+    levelSelectEl.className = 'level-select-screen';
+
+    levelSelectEl.innerHTML = `
+      <div class="level-select-container">
+        <h2>SELECT DELIVERY ZONE</h2>
+        <div class="level-grid">
+          ${levels.map(level => `
+            <div class="level-card ${level.progress}" data-type="${level.type}">
+              <div class="level-thumbnail" style="background: ${level.thumbnail}"></div>
+              <div class="level-info">
+                <h3>${level.name}</h3>
+                <p>${level.description}</p>
+                <div class="level-stats">
+                  ${level.progress === 'locked' 
+                    ? `<span class="locked-text">🔒 Unlock at $${level.unlockRequirement} total earnings</span>`
+                    : `
+                      ${level.bestEarnings > 0 ? `<span>Best: $${level.bestEarnings}</span>` : ''}
+                      ${level.deliveriesCompleted > 0 ? `<span>${level.deliveriesCompleted} deliveries</span>` : ''}
+                    `
+                  }
+                </div>
+              </div>
+              ${level.progress === 'completed' ? '<div class="level-badge">✓</div>' : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    this.container.appendChild(levelSelectEl);
+
+    // Add click handlers
+    levelSelectEl.querySelectorAll('.level-card').forEach(card => {
+      const type = card.getAttribute('data-type') as LevelType;
+      const level = levels.find(l => l.type === type);
+
+      if (level && level.progress !== 'locked') {
+        card.addEventListener('click', () => {
+          onSelect(type);
+        });
+        card.classList.add('clickable');
+      }
+    });
   }
 }
