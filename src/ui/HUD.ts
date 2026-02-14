@@ -277,6 +277,13 @@ export class HUD {
       </div>
     `;
     this.container.appendChild(this.damageEl);
+
+    // Controller status indicator
+    const controllerStatus = document.createElement('div');
+    controllerStatus.className = 'controller-indicator';
+    controllerStatus.id = 'controller-indicator';
+    controllerStatus.innerHTML = '🎮 Checking...';
+    this.container.appendChild(controllerStatus);
   }
 
   showGameOver(reason: GameOverReason, earnings: number): void {

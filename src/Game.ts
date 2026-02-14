@@ -16,6 +16,7 @@ import { LevelManager, type LevelType } from './systems/LevelManager.ts';
 import { TrickSystem } from './systems/TrickSystem.ts';
 import { PowerUpSystem } from './systems/PowerUpSystem.ts';
 import { DriftTrailSystem } from './graphics/DriftTrailSystem.ts';
+import { gamepadController } from './input/GamepadController.ts';
 import type { PowerUpType } from './config.ts';
 import { disposeBuildingTextures } from './world/Building.ts';
 import { PlayerCar } from './entities/PlayerCar.ts';
@@ -377,6 +378,21 @@ export class Game {
     return this.levelManager;
   }
 
+  private updateControllerIndicator(): void {
+    const indicator = document.getElementById('controller-indicator');
+    if (!indicator) return;
+    
+    if (gamepadController.isConnected()) {
+      const name = gamepadController.getControllerName();
+      const shortName = name ? name.split('(')[0].trim().substring(0, 15) : 'Controller';
+      indicator.innerHTML = `🎮 ${shortName}`;
+      indicator.classList.add('connected');
+    } else {
+      indicator.innerHTML = '🎮 Keyboard';
+      indicator.classList.remove('connected');
+    }
+  }
+
   private onPowerUpCollected(type: PowerUpType): void {
     switch (type) {
       case 'SPEED_BOOST':
@@ -460,6 +476,9 @@ export class Game {
       }
     }
 
+    // Update controller status indicator
+    this.updateControllerIndicator();
+
     // Apply slow-mo time scale to dt
     const timeScale = this.cameraController.getTimeScale();
     dt *= timeScale;
@@ -486,12 +505,13 @@ export class Game {
       this.zombieManager
     );
     if (collisionHappened) {
-      this.cameraController.shake(0.5);
+      this.cameraController.shake(0.5, 0.9, 'impact');
       this.noiseSystem.triggerCollisionNoise();
       this.audio.playCollision();
       this.effects.spawnSparks(this.player.getPosition());
       this.trickSystem.onCollision(); // Break combo on collision
       this.deliverySystem.onCollisionPenalty(); // Lose time on collision
+      gamepadController.rumble(0.8, 300); // Rumble controller on collision
     }
 
     // Car destroyed check
@@ -580,6 +600,9 @@ export class Game {
       if (count >= 2 && !this.cameraController.isSlowMoActive()) {
         this.cameraController.triggerSlowMo(0.8, 0.4); // 0.8s at 40% speed
       }
+      
+      // Rumble controller on near-miss (light rumble)
+      gamepadController.rumble(0.3 * count, 150);
       
       this.nearMissCooldown = 3; // don't spam
     }
