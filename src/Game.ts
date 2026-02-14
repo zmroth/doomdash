@@ -15,6 +15,7 @@ import { updateStreetlights, resetStreetlightCount } from './world/Streetlight.t
 import { LevelManager, type LevelType } from './systems/LevelManager.ts';
 import { TrickSystem } from './systems/TrickSystem.ts';
 import { PowerUpSystem } from './systems/PowerUpSystem.ts';
+import { DriftTrailSystem } from './graphics/DriftTrailSystem.ts';
 import type { PowerUpType } from './config.ts';
 import { disposeBuildingTextures } from './world/Building.ts';
 import { PlayerCar } from './entities/PlayerCar.ts';
@@ -54,6 +55,7 @@ export class Game {
   private deliverySystem!: DeliverySystem;
   private trickSystem!: TrickSystem;
   private powerUpSystem!: PowerUpSystem;
+  private driftTrailSystem!: DriftTrailSystem;
 
   // Entities
   private player!: PlayerCar;
@@ -250,6 +252,7 @@ export class Game {
     this.deliverySystem = new DeliverySystem(this.city, this.hud);
     this.trickSystem = new TrickSystem(this.hud);
     this.powerUpSystem = new PowerUpSystem(this.scene);
+    this.driftTrailSystem = new DriftTrailSystem(this.scene);
     
     // Power-up collection callback
     this.powerUpSystem.setOnCollect((type) => {
@@ -294,6 +297,7 @@ export class Game {
     this.effects.dispose();
     this.minimap?.dispose();
     this.gpsArrow?.dispose();
+    this.driftTrailSystem?.clear();
 
     // Remove and re-create effects
     this.effects = new Effects(this.scene);
@@ -395,7 +399,7 @@ export class Game {
   }
 
   update(timestamp: number): void {
-    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05);
+    let dt = Math.min((timestamp - this.lastTime) / 1000, 0.05);
     this.lastTime = timestamp;
     this.time += dt;
 
@@ -422,6 +426,17 @@ export class Game {
       this.player.physics.z
     );
 
+    // Update drift trails
+    this.driftTrailSystem.update(
+      dt,
+      this.player.physics.x,
+      this.player.physics.y || 0,
+      this.player.physics.z,
+      this.player.physics.rotation,
+      this.player.physics.driftAmount,
+      this.player.physics.getAbsSpeed()
+    );
+
     // Apply accumulated time bonuses from tricks
     const timeBonus = this.trickSystem.getAndClearPendingTimeBonus();
     if (timeBonus > 0) {
@@ -433,8 +448,12 @@ export class Game {
 
     // Rush mode effects when time is low
     if (this.deliverySystem.isTimeLow()) {
-      this.cameraController.shake(0.3 + Math.sin(this.time * 20) * 0.2);
+      this.cameraController.shake(0.3 + Math.sin(this.time * 20) * 0.2, 0.95, 'rumble');
     }
+
+    // Apply slow-mo time scale to dt
+    const timeScale = this.cameraController.getTimeScale();
+    dt *= timeScale;
 
     // Noise
     const noise = this.noiseSystem.calculateNoise(
@@ -542,11 +561,17 @@ export class Game {
     }
     this.gpsArrow.update(this.player.physics.x, this.player.physics.z, this.player.physics.rotation, dt);
 
-    // Near-miss detection - Crazy Taxi style + trick system
+    // Near-miss detection - Crazy Taxi style + trick system + slow-mo
     this.nearMissCooldown -= dt;
     if (this.zombieManager.lastNearMissCount > 0 && this.nearMissCooldown <= 0) {
       const count = this.zombieManager.lastNearMissCount;
       this.trickSystem.onNearMiss(count); // Add trick points
+      
+      // Trigger slow-mo on big near-misses
+      if (count >= 2 && !this.cameraController.isSlowMoActive()) {
+        this.cameraController.triggerSlowMo(0.8, 0.4); // 0.8s at 40% speed
+      }
+      
       this.nearMissCooldown = 3; // don't spam
     }
 
@@ -579,6 +604,10 @@ export class Game {
         const trickBonus = this.trickSystem.getDeliveryBonus();
         if (trickBonus > 0) {
           this.hud.showPopup(`STYLE BONUS: $${trickBonus}`, '#ff00ff');
+        }
+        // Slow-mo celebration on big combo deliveries
+        if (this.trickSystem.getComboMultiplier() >= 3.0) {
+          this.cameraController.triggerSlowMo(1.5, 0.3);
         }
       }
       if (currentDeliveryState === 'IDLE' && this.lastDeliveryState === 'FAILED') {
