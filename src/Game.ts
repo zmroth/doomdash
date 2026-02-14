@@ -378,6 +378,21 @@ export class Game {
     return this.levelManager;
   }
 
+  private updateControllerIndicator(): void {
+    const indicator = document.getElementById('controller-indicator');
+    if (!indicator) return;
+    
+    if (gamepadController.isConnected()) {
+      const name = gamepadController.getControllerName();
+      const shortName = name ? name.split('(')[0].trim().substring(0, 15) : 'Controller';
+      indicator.innerHTML = `🎮 ${shortName}`;
+      indicator.classList.add('connected');
+    } else {
+      indicator.innerHTML = '🎮 Keyboard';
+      indicator.classList.remove('connected');
+    }
+  }
+
   private onPowerUpCollected(type: PowerUpType): void {
     switch (type) {
       case 'SPEED_BOOST':
@@ -460,6 +475,9 @@ export class Game {
         this.hud.showPopup('HORDE INCOMING!', '#ff0000');
       }
     }
+
+    // Update controller status indicator
+    this.updateControllerIndicator();
 
     // Apply slow-mo time scale to dt
     const timeScale = this.cameraController.getTimeScale();
