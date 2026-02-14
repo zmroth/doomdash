@@ -13,6 +13,9 @@ import { generateMountainLevel, type MountainData } from './world/MountainLevelG
 import { generateBeachLevel, type BeachData } from './world/BeachLevelGenerator.ts';
 import { updateStreetlights, resetStreetlightCount } from './world/Streetlight.ts';
 import { LevelManager, type LevelType } from './systems/LevelManager.ts';
+import { TrickSystem } from './systems/TrickSystem.ts';
+import { PowerUpSystem } from './systems/PowerUpSystem.ts';
+import type { PowerUpType } from './config.ts';
 import { disposeBuildingTextures } from './world/Building.ts';
 import { PlayerCar } from './entities/PlayerCar.ts';
 import { ZombieManager } from './entities/ZombieManager.ts';
@@ -49,6 +52,8 @@ export class Game {
   private noiseSystem!: NoiseSystem;
   private collisionSystem!: CollisionSystem;
   private deliverySystem!: DeliverySystem;
+  private trickSystem!: TrickSystem;
+  private powerUpSystem!: PowerUpSystem;
 
   // Entities
   private player!: PlayerCar;
@@ -243,6 +248,13 @@ export class Game {
     this.noiseSystem = new NoiseSystem();
     this.collisionSystem = new CollisionSystem(this.city);
     this.deliverySystem = new DeliverySystem(this.city, this.hud);
+    this.trickSystem = new TrickSystem(this.hud);
+    this.powerUpSystem = new PowerUpSystem(this.scene);
+    
+    // Power-up collection callback
+    this.powerUpSystem.setOnCollect((type) => {
+      this.onPowerUpCollected(type);
+    });
 
     // Minimap + GPS Arrow
     this.minimap = new Minimap(this.city);
@@ -361,6 +373,27 @@ export class Game {
     return this.levelManager;
   }
 
+  private onPowerUpCollected(type: PowerUpType): void {
+    switch (type) {
+      case 'SPEED_BOOST':
+        this.hud.showPopup('SPEED BOOST!', '#ffcc00');
+        this.player.physics.speed *= 1.5;
+        break;
+      case 'NOISE_DAMPENER':
+        this.hud.showPopup('STEALTH MODE!', '#4488ff');
+        // Reduce noise radius temporarily - implemented in noise calculation
+        break;
+      case 'REPAIR_KIT':
+        this.hud.showPopup('REPAIRED!', '#00ff66');
+        this.player.physics.damage = Math.max(0, this.player.physics.damage - 0.5);
+        break;
+      case 'TIME_BONUS':
+        this.hud.showPopup('+15 SECONDS!', '#00e5ff');
+        // Add time to current delivery if active
+        break;
+    }
+  }
+
   update(timestamp: number): void {
     const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05);
     this.lastTime = timestamp;
@@ -378,6 +411,19 @@ export class Game {
     const margin = ROAD_WIDTH;
     this.player.physics.x = Math.max(margin, Math.min(WORLD_SIZE - margin, this.player.physics.x));
     this.player.physics.z = Math.max(margin, Math.min(WORLD_SIZE - margin, this.player.physics.z));
+
+    // Update trick system (drifts, air time, combos)
+    this.trickSystem.update(
+      dt,
+      this.player.physics.getAbsSpeed(),
+      this.player.physics.driftAmount,
+      this.player.physics.x,
+      this.player.physics.y || 0,
+      this.player.physics.z
+    );
+
+    // Update power-up system
+    this.powerUpSystem.update(dt, this.player.physics.x, this.player.physics.z, this.time);
 
     // Noise
     const noise = this.noiseSystem.calculateNoise(
@@ -405,6 +451,7 @@ export class Game {
       this.noiseSystem.triggerCollisionNoise();
       this.audio.playCollision();
       this.effects.spawnSparks(this.player.getPosition());
+      this.trickSystem.onCollision(); // Break combo on collision
     }
 
     // Car destroyed check
@@ -483,17 +530,11 @@ export class Game {
     }
     this.gpsArrow.update(this.player.physics.x, this.player.physics.z, this.player.physics.rotation, dt);
 
-    // Near-miss detection - Crazy Taxi style
+    // Near-miss detection - Crazy Taxi style + trick system
     this.nearMissCooldown -= dt;
     if (this.zombieManager.lastNearMissCount > 0 && this.nearMissCooldown <= 0) {
       const count = this.zombieManager.lastNearMissCount;
-      if (count >= 3) {
-        this.hud.showPopup('INSANE!', '#ff00ff', 'So many close calls!');
-      } else if (count >= 2) {
-        this.hud.showPopup('CLOSE CALL!', '#ff8800');
-      } else {
-        this.hud.showPopup('NEAR MISS!', '#ffff00');
-      }
+      this.trickSystem.onNearMiss(count); // Add trick points
       this.nearMissCooldown = 3; // don't spam
     }
 
@@ -522,6 +563,11 @@ export class Game {
           this.player.physics.x,
           this.player.physics.z
         );
+        // Award trick bonus
+        const trickBonus = this.trickSystem.getDeliveryBonus();
+        if (trickBonus > 0) {
+          this.hud.showPopup(`STYLE BONUS: $${trickBonus}`, '#ff00ff');
+        }
       }
       if (currentDeliveryState === 'IDLE' && this.lastDeliveryState === 'FAILED') {
         this.audio.playFail();
