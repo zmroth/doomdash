@@ -8,6 +8,12 @@ export interface RoadNode {
   neighbors: RoadNode[];
 }
 
+export interface RoadNetworkOptions {
+  roadColor?: number;
+  lineColor?: number;
+  sidewalkColor?: number;
+}
+
 export class RoadNetwork {
   nodes: RoadNode[][] = [];
   private roadMeshes: THREE.Mesh[] = [];
@@ -16,15 +22,15 @@ export class RoadNetwork {
   hSegments: boolean[][] = []; // hSegments[row][col] = horizontal segment from col to col+1 at row
   vSegments: boolean[][] = []; // vSegments[row][col] = vertical segment from row to row+1 at col
 
-  constructor(private scene: THREE.Scene) {}
+  constructor(private scene: THREE.Scene, private options?: RoadNetworkOptions) {}
 
   generate(seed: number = 42): void {
     // Road surface - visible gray, slightly emissive so always readable
-    const roadMat = createPS1Material(0x555566, 0.08);
+    const roadMat = createPS1Material(this.options?.roadColor ?? 0x555566, 0.08);
     // Lane markings - bright yellow, strong emissive
-    const linesMat = createPS1Material(0xdddd44, 0.8);
+    const linesMat = createPS1Material(this.options?.lineColor ?? 0xdddd44, 0.8);
     // Sidewalks - lighter than road for clear edge definition
-    const sidewalkMat = createPS1Material(0x666677, 0.06);
+    const sidewalkMat = createPS1Material(this.options?.sidewalkColor ?? 0x666677, 0.06);
 
     // Initialize all segments as present
     for (let row = 0; row <= GRID_SIZE; row++) {
