@@ -25,6 +25,7 @@ export class TrickSystem {
   
   private trickHistory: { name: string; points: number; time: number }[] = [];
   private totalStylePoints = 0;
+  private pendingTimeBonus = 0; // Accumulated time bonus to be applied
   
   // Near-miss tracking
   private nearMissCooldown = 0;
@@ -190,6 +191,10 @@ export class TrickSystem {
     const multipliedPoints = Math.floor(basePoints * this.comboMultiplier);
     this.totalStylePoints += multipliedPoints;
     
+    // Accumulate time bonus (2 seconds per 100 trick points)
+    const timeBonus = Math.floor(multipliedPoints / 50);
+    this.pendingTimeBonus += timeBonus;
+    
     // Build combo
     this.comboMultiplier = Math.min(5.0, this.comboMultiplier + 0.5);
     this.comboDecay = 0;
@@ -213,6 +218,13 @@ export class TrickSystem {
         this.showTrickText(`${this.comboMultiplier.toFixed(1)}x COMBO!`, '#ff00ff');
       }, 300);
     }
+    
+    // Show time bonus notification for big tricks
+    if (timeBonus >= 3) {
+      setTimeout(() => {
+        this.showTrickText(`+${timeBonus}s TIME BONUS!`, '#00e5ff');
+      }, 600);
+    }
   }
 
   private showTrickText(text: string, color: string): void {
@@ -232,6 +244,12 @@ export class TrickSystem {
 
   getComboMultiplier(): number {
     return this.comboMultiplier;
+  }
+
+  getAndClearPendingTimeBonus(): number {
+    const bonus = this.pendingTimeBonus;
+    this.pendingTimeBonus = 0;
+    return bonus;
   }
 
   // Call at end of delivery to get bonus

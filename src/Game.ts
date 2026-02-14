@@ -422,8 +422,19 @@ export class Game {
       this.player.physics.z
     );
 
+    // Apply accumulated time bonuses from tricks
+    const timeBonus = this.trickSystem.getAndClearPendingTimeBonus();
+    if (timeBonus > 0) {
+      this.deliverySystem.addTimeBonus(timeBonus);
+    }
+
     // Update power-up system
     this.powerUpSystem.update(dt, this.player.physics.x, this.player.physics.z, this.time);
+
+    // Rush mode effects when time is low
+    if (this.deliverySystem.isTimeLow()) {
+      this.cameraController.shake(0.3 + Math.sin(this.time * 20) * 0.2);
+    }
 
     // Noise
     const noise = this.noiseSystem.calculateNoise(
@@ -452,6 +463,7 @@ export class Game {
       this.audio.playCollision();
       this.effects.spawnSparks(this.player.getPosition());
       this.trickSystem.onCollision(); // Break combo on collision
+      this.deliverySystem.onCollisionPenalty(); // Lose time on collision
     }
 
     // Car destroyed check
