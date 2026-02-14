@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Zombie } from './Zombie.ts';
+import { Zombie, type ZombieType } from './Zombie.ts';
 import {
   ZOMBIE_COUNT,
   CHAIN_REACTION_RADIUS,
@@ -8,6 +8,10 @@ import {
   CELL_SIZE,
   ROAD_WIDTH,
   WORLD_SIZE,
+  HORDE_INTERVAL_MIN,
+  HORDE_INTERVAL_MAX,
+  HORDE_DURATION,
+  HORDE_SPAWN_RATE,
 } from '../config.ts';
 import { distance2D } from '../utils/math.ts';
 import type { CityData } from '../world/CityGenerator.ts';
@@ -18,6 +22,13 @@ export class ZombieManager {
   zombies: Zombie[] = [];
   private chainQueue: { zombie: Zombie; timer: number }[] = [];
   lastNearMissCount = 0; // readable by Game.ts for near-miss detection
+
+  // Horde event state
+  private hordeTimer = 0;
+  private hordeInterval = HORDE_INTERVAL_MIN + Math.random() * (HORDE_INTERVAL_MAX - HORDE_INTERVAL_MIN);
+  private hordeActive = false;
+  private hordeDuration = 0;
+  private hordeSpawnAccumulator = 0;
 
   constructor(private scene: THREE.Scene, city: CityData) {
     this.spawnZombies(city);
@@ -71,9 +82,19 @@ export class ZombieManager {
       }
       if (insideBuilding) continue;
 
-      this.zombies.push(new Zombie(x, z, this.scene));
+      // Determine zombie type based on random distribution
+      const type = this.getRandomZombieType();
+      this.zombies.push(new Zombie(x, z, this.scene, type));
       spawned++;
     }
+  }
+
+  private getRandomZombieType(): ZombieType {
+    const roll = Math.random();
+    if (roll < 0.7) return 'normal';      // 70% normal
+    if (roll < 0.85) return 'sprinter';   // 15% sprinter
+    if (roll < 0.95) return 'tank';       // 10% tank
+    return 'screamer';                     // 5% screamer
   }
 
   /** Spawn additional zombies mid-game for escalation. Avoids player vicinity. */
@@ -90,7 +111,9 @@ export class ZombieManager {
       const nearestCol = Math.round(x / CELL_SIZE) * CELL_SIZE;
       const nearestRow = Math.round(z / CELL_SIZE) * CELL_SIZE;
       if (Math.abs(x - nearestCol) > ROAD_WIDTH && Math.abs(z - nearestRow) > ROAD_WIDTH) continue;
-      this.zombies.push(new Zombie(x, z, this.scene));
+      
+      const type = this.getRandomZombieType();
+      this.zombies.push(new Zombie(x, z, this.scene, type));
       spawned++;
     }
   }
@@ -117,6 +140,9 @@ export class ZombieManager {
       }
     }
 
+    // Update horde events
+    this.updateHorde(playerX, playerZ, dt);
+
     // Near-miss detection: count dormant zombies very close to player
     this.lastNearMissCount = 0;
     for (const zombie of this.zombies) {
@@ -128,7 +154,68 @@ export class ZombieManager {
     }
   }
 
+  private updateHorde(playerX: number, playerZ: number, dt: number): void {
+    if (this.hordeActive) {
+      // Active horde - spawn zombies rapidly
+      this.hordeDuration -= dt;
+      this.hordeSpawnAccumulator += dt;
+
+      if (this.hordeSpawnAccumulator >= 1.0 / HORDE_SPAWN_RATE) {
+        this.spawnHordeZombie(playerX, playerZ);
+        this.hordeSpawnAccumulator = 0;
+      }
+
+      if (this.hordeDuration <= 0) {
+        this.hordeActive = false;
+        this.hordeInterval = HORDE_INTERVAL_MIN + Math.random() * (HORDE_INTERVAL_MAX - HORDE_INTERVAL_MIN);
+      }
+    } else {
+      // Countdown to next horde
+      this.hordeTimer += dt;
+      if (this.hordeTimer >= this.hordeInterval) {
+        this.startHorde();
+      }
+    }
+  }
+
+  private startHorde(): void {
+    this.hordeActive = true;
+    this.hordeDuration = HORDE_DURATION;
+    this.hordeTimer = 0;
+    this.hordeSpawnAccumulator = 0;
+  }
+
+  private spawnHordeZombie(playerX: number, playerZ: number): void {
+    // Spawn just outside view range
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 40 + Math.random() * 20; // 40-60 units away
+    const x = playerX + Math.cos(angle) * dist;
+    const z = playerZ + Math.sin(angle) * dist;
+
+    // Must be near a road
+    const nearestCol = Math.round(x / CELL_SIZE) * CELL_SIZE;
+    const nearestRow = Math.round(z / CELL_SIZE) * CELL_SIZE;
+    if (Math.abs(x - nearestCol) > ROAD_WIDTH && Math.abs(z - nearestRow) > ROAD_WIDTH) return;
+
+    // Horde zombies are more likely to be sprinters
+    const type = Math.random() < 0.6 ? 'sprinter' : this.getRandomZombieType();
+    const zombie = new Zombie(x, z, this.scene, type);
+    zombie.wake(playerX, playerZ); // Wake immediately
+    this.zombies.push(zombie);
+  }
+
+  isHordeActive(): boolean {
+    return this.hordeActive;
+  }
+
+  getHordeProgress(): number {
+    if (!this.hordeActive) return 0;
+    return this.hordeDuration / HORDE_DURATION;
+  }
+
   checkNoiseWake(playerX: number, playerZ: number, noiseRadius: number): void {
+    const screamerWakes: Zombie[] = [];
+    
     for (const zombie of this.zombies) {
       const wasDormant = zombie.state === 'DORMANT';
       const wasChasing = zombie.state === 'CHASING';
@@ -138,12 +225,37 @@ export class ZombieManager {
       if (dist < noiseRadius) {
         const noiseAtZombie = 1 - dist / noiseRadius;
         if (noiseAtZombie > zombie.wakeThreshold) {
-          zombie.wake(playerX, playerZ);
+          const isScreamer = zombie.wake(playerX, playerZ);
+          
+          // Track screamers for special handling
+          if (isScreamer) {
+            screamerWakes.push(zombie);
+          }
+          
           // Only trigger chain reaction for newly woken zombies
           if (wasDormant) {
             this.triggerChainReaction(zombie.x, zombie.z, zombie);
           }
         }
+      }
+    }
+    
+    // Screamers wake ALL nearby dormant zombies immediately
+    for (const screamer of screamerWakes) {
+      this.handleScreamerWake(screamer);
+    }
+  }
+
+  private handleScreamerWake(screamer: Zombie): void {
+    const SCREAM_RADIUS = 40; // Larger radius for scream
+    
+    for (const zombie of this.zombies) {
+      if (zombie === screamer || zombie.state !== 'DORMANT') continue;
+      
+      const dist = distance2D(zombie.x, zombie.z, screamer.x, screamer.z);
+      if (dist < SCREAM_RADIUS) {
+        zombie.wake(screamer.x, screamer.z);
+        this.triggerChainReaction(zombie.x, zombie.z, zombie);
       }
     }
   }

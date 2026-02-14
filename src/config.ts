@@ -95,6 +95,12 @@ export const TIME_BONUS_FOR_TRICK = 2; // seconds per trick point
 export const TIME_PENALTY_FOR_COLLISION = 5; // seconds lost on collision
 export const TIME_LOW_THRESHOLD = 10; // seconds when "rush mode" kicks in
 
+// ── Horde Events ──
+export const HORDE_INTERVAL_MIN = 45; // seconds between horde events
+export const HORDE_INTERVAL_MAX = 90;
+export const HORDE_DURATION = 20; // seconds
+export const HORDE_SPAWN_RATE = 3; // zombies per second during horde
+
 // ── Rendering ──
 export const RENDER_WIDTH = 960;
 export const RENDER_HEIGHT = 540;

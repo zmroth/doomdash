@@ -9,6 +9,7 @@ import { clamp, lerp } from '../utils/math.ts';
 
 export class CarPhysics {
   x = 0;
+  y = 0; // Height for jump detection
   z = 0;
   rotation = 0; // radians, 0 = facing +Z
   speed = 0;
