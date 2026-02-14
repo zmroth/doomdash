@@ -206,15 +206,7 @@ export class Game {
         this.scene.background = new THREE.Color(beachFogColor);
 
         this.beach = generateBeachLevel(this.scene, seed);
-        this.city = {
-          roads: this.beach.roads,
-          buildings: this.beach.buildings,
-          restaurants: this.beach.restaurants,
-          deliveryPoints: this.beach.deliveryPoints,
-          streetlights: this.beach.streetlights,
-          obstacles: this.beach.obstacles as any,
-          parkedCars: [],
-        };
+        this.city = this.beach as unknown as CityData;
         break;
 
       case 'mountain':
@@ -225,15 +217,7 @@ export class Game {
         this.scene.background = new THREE.Color(mountainFogColor);
 
         this.mountain = generateMountainLevel(this.scene, seed);
-        this.city = {
-          roads: this.mountain.roads,
-          buildings: this.mountain.cabins,
-          restaurants: this.mountain.restaurants,
-          deliveryPoints: this.mountain.deliveryPoints,
-          streetlights: this.mountain.streetlights,
-          obstacles: this.mountain.obstacles as any,
-          parkedCars: [],
-        };
+        this.city = this.mountain as unknown as CityData;
         break;
 
       case 'city':
@@ -289,20 +273,15 @@ export class Game {
     }
   }
 
-  private boundResizeHandler: () => void;
-
   private restartGame(): void {
     // Clean up all timers
     this.hintTimers.forEach(clearTimeout);
     this.hintTimers = [];
 
-    // Dispose all systems to prevent memory leaks
+    // Dispose effects
     this.effects.dispose();
     this.minimap?.dispose();
     this.gpsArrow?.dispose();
-    this.player?.dispose();
-    this.zombieManager?.dispose();
-    this.postProcessing?.dispose?.();
 
     // Remove and re-create effects
     this.effects = new Effects(this.scene);
@@ -316,17 +295,8 @@ export class Game {
     this.hintTimers = [];
 
     this.effects?.dispose();
-    this.player?.dispose();
-    this.zombieManager?.dispose();
     this.minimap?.dispose();
     this.gpsArrow?.dispose();
-    this.postProcessing?.dispose?.();
-    this.audio?.dispose?.();
-
-    // Remove event listeners
-    if (this.boundResizeHandler) {
-      window.removeEventListener('resize', this.boundResizeHandler);
-    }
 
     // Dispose renderer
     this.renderer.dispose();

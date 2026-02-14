@@ -1,15 +1,13 @@
 import * as THREE from 'three';
 import { createPS1Material } from '../graphics/PS1Shader.ts';
-import { CELL_SIZE, ROAD_WIDTH, GRID_SIZE } from '../config.ts';
-import type { Restaurant } from './Restaurant.ts';
-import type { DeliveryPoint } from './DeliveryPoint.ts';
-import { createStreetlight } from './Streetlight.ts';
+import type { RestaurantData } from './Restaurant.ts';
+import type { DeliveryPointData } from './DeliveryPoint.ts';
 
 // Beach-specific config
 const BEACH_GRID_SIZE = 10;
 const BEACH_CELL_SIZE = 50;
 const BEACH_ROAD_WIDTH = 12;
-const WATER_LINE_Z = -20; // Ocean starts here
+const WATER_LINE_Z = -20;
 
 export interface BeachObstacle {
   x: number;
@@ -21,17 +19,17 @@ export interface BeachObstacle {
 }
 
 export interface BeachData {
-  roads: THREE.Mesh[];
-  buildings: THREE.Mesh[];
-  restaurants: Restaurant[];
-  deliveryPoints: DeliveryPoint[];
-  streetlights: THREE.Mesh[];
+  roads: any; // Using any for compatibility with different level types
+  buildings: any[];
+  restaurants: RestaurantData[];
+  deliveryPoints: DeliveryPointData[];
+  streetlights: any[];
   obstacles: BeachObstacle[];
-  parkedCars: [];
+  parkedCars: any[];
   waterLine: number;
 }
 
-// Color palette - sandy beach, ocean blue, sunset orange
+// Color palette
 const SAND_COLOR = 0xe6c288;
 const OCEAN_COLOR = 0x2e7d9e;
 const FOAM_COLOR = 0xffffff;
@@ -42,17 +40,17 @@ const BOARDWALK_COLOR = 0xd2b48c;
 const UMBRELLA_COLORS = [0xff6b6b, 0x4ecdc4, 0xffe66d, 0xff8c42, 0x9b5de5];
 
 export function generateBeachLevel(scene: THREE.Scene, seed: number): BeachData {
-  const roads: THREE.Mesh[] = [];
-  const buildings: THREE.Mesh[] = [];
-  const restaurants: Restaurant[] = [];
-  const deliveryPoints: DeliveryPoint[] = [];
-  const streetlights: THREE.Mesh[] = [];
+  const roads: any[] = [];
+  const buildings: any[] = [];
+  const restaurants: RestaurantData[] = [];
+  const deliveryPoints: DeliveryPointData[] = [];
+  const streetlights: any[] = [];
   const obstacles: BeachObstacle[] = [];
 
   const rng = seededRandom(seed);
 
   // Generate grid roads (sandy streets)
-  const roadMat = createPS1Material(0xd4a574); // Sandy road color
+  const roadMat = createPS1Material(0xd4a574);
 
   for (let x = 0; x <= BEACH_GRID_SIZE; x++) {
     const roadGeo = new THREE.BoxGeometry(BEACH_ROAD_WIDTH, 0.2, BEACH_GRID_SIZE * BEACH_CELL_SIZE);
@@ -94,16 +92,14 @@ export function generateBeachLevel(scene: THREE.Scene, seed: number): BeachData 
   foam.position.set((BEACH_GRID_SIZE * BEACH_CELL_SIZE) / 2, 0.1, WATER_LINE_Z);
   scene.add(foam);
 
-  // Generate beach houses and palm trees in cells
+  // Generate beach content
   for (let gx = 0; gx < BEACH_GRID_SIZE; gx++) {
     for (let gz = 0; gz < BEACH_GRID_SIZE; gz++) {
       const cx = gx * BEACH_CELL_SIZE + BEACH_CELL_SIZE / 2;
       const cz = gz * BEACH_CELL_SIZE + BEACH_CELL_SIZE / 2;
 
-      // Skip if too close to water
       if (cz < WATER_LINE_Z + 30) continue;
 
-      // Random placement within cell
       const offsetX = (rng() - 0.5) * BEACH_CELL_SIZE * 0.6;
       const offsetZ = (rng() - 0.5) * BEACH_CELL_SIZE * 0.6;
       const x = cx + offsetX;
@@ -112,16 +108,12 @@ export function generateBeachLevel(scene: THREE.Scene, seed: number): BeachData 
       const type = rng();
 
       if (type < 0.15) {
-        // Beach house
         createBeachHouse(scene, buildings, x, z, rng);
       } else if (type < 0.4) {
-        // Palm tree cluster
         createPalmTree(scene, buildings, x, z, rng);
       } else if (type < 0.6) {
-        // Beach umbrella
         createBeachUmbrella(scene, obstacles, x, z, rng);
       } else if (type < 0.7) {
-        // Lifeguard tower
         createLifeguardTower(scene, buildings, x, z);
       }
     }
@@ -131,47 +123,68 @@ export function generateBeachLevel(scene: THREE.Scene, seed: number): BeachData 
   const shackNames = ['Surf Shack', 'Taco Bay', 'Ice Cream Hut', 'Fish & Chips'];
   for (let i = 0; i < 4; i++) {
     const gx = Math.floor(rng() * BEACH_GRID_SIZE);
-    const gz = Math.floor(rng() * (BEACH_GRID_SIZE - 2)) + 2; // Away from water
+    const gz = Math.floor(rng() * (BEACH_GRID_SIZE - 2)) + 2;
     const cx = gx * BEACH_CELL_SIZE + BEACH_CELL_SIZE / 2;
     const cz = gz * BEACH_CELL_SIZE + BEACH_CELL_SIZE / 2;
 
-    const shack = createBeachShack(scene, buildings, cx, cz, i, shackNames[i]);
+    const shack = createBeachShack(scene, cx, cz, i, shackNames[i]);
+    
+    // Wrap in a Group for RestaurantData compatibility
+    const group = new THREE.Group();
+    group.add(shack);
+    scene.add(group);
+
     restaurants.push({
       x: cx,
       z: cz,
-      index: i,
+      width: 8,
+      depth: 6,
       name: shackNames[i],
       color: UMBRELLA_COLORS[i],
-      mesh: shack,
+      mesh: group,
+      pickupRadius: 4,
+      pickupX: cx,
+      pickupZ: cz + 4,
     });
   }
 
-  // Place delivery points (beach houses, boardwalk shops)
+  // Place delivery points
   for (let i = 0; i < 8; i++) {
     const gx = Math.floor(rng() * BEACH_GRID_SIZE);
     const gz = Math.floor(rng() * (BEACH_GRID_SIZE - 3)) + 3;
     const cx = gx * BEACH_CELL_SIZE + BEACH_CELL_SIZE / 2;
     const cz = gz * BEACH_CELL_SIZE + BEACH_CELL_SIZE / 2;
 
+    // Create marker mesh
+    const markerGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
+    const markerMat = createPS1Material(0x00ff00, 0.3);
+    const marker = new THREE.Mesh(markerGeo, markerMat);
+    marker.position.set(cx, 0.5, cz);
+    
+    // Wrap in Group
+    const group = new THREE.Group();
+    group.add(marker);
+    scene.add(group);
+
+    // Create point light
+    const light = new THREE.PointLight(0x00ff00, 1, 10);
+    light.position.set(cx, 2, cz);
+    scene.add(light);
+
     deliveryPoints.push({
       x: cx,
       z: cz,
       buildingX: cx,
       buildingZ: cz,
+      width: 4,
+      depth: 4,
+      mesh: group,
       deliveryRadius: 6,
-      deliveryPointIndex: i,
+      markerLight: light,
     });
-
-    // Small delivery marker
-    const markerGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
-    const markerMat = createPS1Material(0x00ff00, 0.3);
-    const marker = new THREE.Mesh(markerGeo, markerMat);
-    marker.position.set(cx, 0.5, cz);
-    scene.add(marker);
-    buildings.push(marker);
   }
 
-  // Add seagulls (flying above)
+  // Add seagulls
   createSeagulls(scene, rng);
 
   return {
@@ -186,7 +199,7 @@ export function generateBeachLevel(scene: THREE.Scene, seed: number): BeachData 
   };
 }
 
-function createBeachHouse(scene: THREE.Scene, buildings: THREE.Mesh[], x: number, z: number, rng: () => number): void {
+function createBeachHouse(scene: THREE.Scene, buildings: any[], x: number, z: number, rng: () => number): void {
   const width = 8 + rng() * 4;
   const depth = 8 + rng() * 4;
   const height = 6 + rng() * 3;
@@ -198,7 +211,6 @@ function createBeachHouse(scene: THREE.Scene, buildings: THREE.Mesh[], x: number
   scene.add(house);
   buildings.push(house);
 
-  // Deck/stilts
   const stiltGeo = new THREE.BoxGeometry(0.3, 2, 0.3);
   const stiltMat = createPS1Material(0x8b7355);
   for (let sx = -1; sx <= 1; sx += 2) {
@@ -211,8 +223,7 @@ function createBeachHouse(scene: THREE.Scene, buildings: THREE.Mesh[], x: number
   }
 }
 
-function createPalmTree(scene: THREE.Scene, buildings: THREE.Mesh[], x: number, z: number, rng: () => number): void {
-  // Trunk
+function createPalmTree(scene: THREE.Scene, buildings: any[], x: number, z: number, rng: () => number): void {
   const trunkHeight = 8 + rng() * 4;
   const trunkGeo = new THREE.CylinderGeometry(0.4, 0.6, trunkHeight, 7);
   const trunkMat = createPS1Material(PALM_TRUNK);
@@ -221,7 +232,6 @@ function createPalmTree(scene: THREE.Scene, buildings: THREE.Mesh[], x: number, 
   scene.add(trunk);
   buildings.push(trunk);
 
-  // Palm fronds (simple cone fan)
   const frondsGeo = new THREE.ConeGeometry(3, 2, 7);
   const frondsMat = createPS1Material(PALM_LEAF);
   const fronds = new THREE.Mesh(frondsGeo, frondsMat);
@@ -233,14 +243,12 @@ function createPalmTree(scene: THREE.Scene, buildings: THREE.Mesh[], x: number, 
 function createBeachUmbrella(scene: THREE.Scene, obstacles: BeachObstacle[], x: number, z: number, rng: () => number): void {
   const color = UMBRELLA_COLORS[Math.floor(rng() * UMBRELLA_COLORS.length)];
 
-  // Pole
   const poleGeo = new THREE.CylinderGeometry(0.1, 0.1, 3, 6);
   const poleMat = createPS1Material(0x888888);
   const pole = new THREE.Mesh(poleGeo, poleMat);
   pole.position.set(x, 1.5, z);
   scene.add(pole);
 
-  // Umbrella top
   const umbrellaGeo = new THREE.ConeGeometry(2, 1, 8);
   const umbrellaMat = createPS1Material(color);
   const umbrella = new THREE.Mesh(umbrellaGeo, umbrellaMat);
@@ -257,8 +265,7 @@ function createBeachUmbrella(scene: THREE.Scene, obstacles: BeachObstacle[], x: 
   });
 }
 
-function createLifeguardTower(scene: THREE.Scene, buildings: THREE.Mesh[], x: number, z: number): void {
-  // Platform
+function createLifeguardTower(scene: THREE.Scene, buildings: any[], x: number, z: number): void {
   const platformGeo = new THREE.BoxGeometry(4, 0.5, 4);
   const platformMat = createPS1Material(BOARDWALK_COLOR);
   const platform = new THREE.Mesh(platformGeo, platformMat);
@@ -266,18 +273,16 @@ function createLifeguardTower(scene: THREE.Scene, buildings: THREE.Mesh[], x: nu
   scene.add(platform);
   buildings.push(platform);
 
-  // Support posts
   const postGeo = new THREE.BoxGeometry(0.3, 6, 0.3);
   const postMat = createPS1Material(0x8b4513);
   const positions = [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]];
   for (const [px, pz] of positions) {
     const post = new THREE.Mesh(postGeo, postMat);
-    post.position.set(x + px, 3, z + pz);
+    post.position.set(x + (px as number), 3, z + (pz as number));
     scene.add(post);
     buildings.push(post);
   }
 
-  // Canopy
   const canopyGeo = new THREE.ConeGeometry(3, 2, 4);
   const canopyMat = createPS1Material(0xff4444);
   const canopy = new THREE.Mesh(canopyGeo, canopyMat);
@@ -286,7 +291,7 @@ function createLifeguardTower(scene: THREE.Scene, buildings: THREE.Mesh[], x: nu
   buildings.push(canopy);
 }
 
-function createBeachShack(scene: THREE.Scene, buildings: THREE.Mesh[], x: number, z: number, index: number, name: string): THREE.Mesh {
+function createBeachShack(scene: THREE.Scene, x: number, z: number, index: number, name: string): THREE.Mesh {
   const width = 8;
   const depth = 6;
   const height = 5;
@@ -296,15 +301,12 @@ function createBeachShack(scene: THREE.Scene, buildings: THREE.Mesh[], x: number
   const shack = new THREE.Mesh(shackGeo, shackMat);
   shack.position.set(x, height / 2, z);
   scene.add(shack);
-  buildings.push(shack);
 
-  // Counter window
   const windowGeo = new THREE.BoxGeometry(4, 2, 0.5);
   const windowMat = createPS1Material(0x333333);
   const window = new THREE.Mesh(windowGeo, windowMat);
   window.position.set(x, 2.5, z + depth / 2);
   scene.add(window);
-  buildings.push(window);
 
   return shack;
 }
@@ -331,7 +333,6 @@ function createSeagulls(scene: THREE.Scene, rng: () => number): void {
   }
 }
 
-// Simple seeded random generator
 function seededRandom(seed: number): () => number {
   let s = seed;
   return () => {

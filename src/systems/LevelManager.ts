@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { CityData } from './CityGenerator.ts';
-import type { MountainData } from './MountainLevelGenerator.ts';
-import type { BeachData } from './BeachLevelGenerator.ts';
+import type { CityData } from '../world/CityGenerator.ts';
+import type { MountainData } from '../world/MountainLevelGenerator.ts';
+import type { BeachData } from '../world/BeachLevelGenerator.ts';
 
 export type LevelType = 'city' | 'beach' | 'mountain';
 export type LevelProgress = 'locked' | 'available' | 'completed';
