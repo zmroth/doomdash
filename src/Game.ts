@@ -9,6 +9,7 @@ import {
   SWARM_KILL_RADIUS,
 } from './config.ts';
 import { generateCity, type CityData } from './world/CityGenerator.ts';
+import { generateMountainLevel, type MountainData } from './world/MountainLevelGenerator.ts';
 import { updateStreetlights, resetStreetlightCount } from './world/Streetlight.ts';
 import { disposeBuildingTextures } from './world/Building.ts';
 import { PlayerCar } from './entities/PlayerCar.ts';
@@ -61,6 +62,8 @@ export class Game {
 
   // World
   private city!: CityData;
+  private mountain!: MountainData;
+  private levelType: 'city' | 'mountain' = 'mountain'; // Default to mountain for testing
 
   // UI
   private hud: HUD;
@@ -93,14 +96,11 @@ export class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = false;
-    this.renderer.setClearColor(FOG_COLOR);
     // Use sRGB for proper color rendering
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // Scene
+    // Scene - fog color will be set on level generation
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
-    this.scene.background = new THREE.Color(FOG_COLOR);
 
     // Camera
     this.camera = new THREE.PerspectiveCamera(
@@ -176,10 +176,35 @@ export class Game {
     // Sky dome
     this.skyDome = createSkyDome(this.scene);
 
-    // Generate city
+    // Generate world based on level type
     disposeBuildingTextures();
     resetStreetlightCount();
-    this.city = generateCity(this.scene, Math.floor(Math.random() * 10000));
+
+    if (this.levelType === 'mountain') {
+      // Mountain environment - misty blue-gray fog
+      const mountainFogColor = 0x8090a0;
+      this.renderer.setClearColor(mountainFogColor);
+      this.scene.fog = new THREE.Fog(mountainFogColor, FOG_NEAR, FOG_FAR);
+      this.scene.background = new THREE.Color(mountainFogColor);
+
+      this.mountain = generateMountainLevel(this.scene, Math.floor(Math.random() * 10000));
+      // Convert mountain data to city data format for compatibility
+      this.city = {
+        roads: this.mountain.roads,
+        buildings: this.mountain.cabins,
+        restaurants: this.mountain.restaurants,
+        deliveryPoints: this.mountain.deliveryPoints,
+        streetlights: this.mountain.streetlights,
+        obstacles: this.mountain.obstacles as any, // Mountain obstacles are compatible
+        parkedCars: [],
+      };
+    } else {
+      // City environment - dark night fog
+      this.renderer.setClearColor(FOG_COLOR);
+      this.scene.fog = new THREE.Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
+      this.scene.background = new THREE.Color(FOG_COLOR);
+      this.city = generateCity(this.scene, Math.floor(Math.random() * 10000));
+    }
 
     // Player
     this.player = new PlayerCar(this.scene);
