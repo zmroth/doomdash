@@ -16,6 +16,7 @@ import { LevelManager, type LevelType } from './systems/LevelManager.ts';
 import { TrickSystem } from './systems/TrickSystem.ts';
 import { PowerUpSystem } from './systems/PowerUpSystem.ts';
 import { DriftTrailSystem } from './graphics/DriftTrailSystem.ts';
+import { RainSystem } from './graphics/RainSystem.ts';
 import { gamepadController } from './input/GamepadController.ts';
 import type { PowerUpType } from './config.ts';
 import { disposeBuildingTextures } from './world/Building.ts';
@@ -57,6 +58,7 @@ export class Game {
   private trickSystem!: TrickSystem;
   private powerUpSystem!: PowerUpSystem;
   private driftTrailSystem!: DriftTrailSystem;
+  private rainSystem!: RainSystem;
 
   // Entities
   private player!: PlayerCar;
@@ -128,19 +130,18 @@ export class Game {
     );
 
     // ── LIGHTING ──
-    // The #1 issue was everything being pitch black. These lights are BRIGHT.
-    // The atmosphere comes from fog at distance, not from darkness up close.
+    // Dark, atmospheric lighting for moody night driving
 
-    // Strong ambient so you can always see nearby geometry
-    const ambient = new THREE.AmbientLight(0x8899bb, 3.0);
+    // Dim ambient - darker atmosphere
+    const ambient = new THREE.AmbientLight(0x334455, 1.2);
     this.scene.add(ambient);
 
-    // Hemisphere for sky/ground color tones (blue sky, warm ground bounce)
-    const hemi = new THREE.HemisphereLight(0x6688bb, 0x334455, 2.0);
+    // Hemisphere - cooler tones for night
+    const hemi = new THREE.HemisphereLight(0x445566, 0x1a1a2e, 0.8);
     this.scene.add(hemi);
 
-    // Directional "moonlight" - gives buildings shadows and definition
-    const moon = new THREE.DirectionalLight(0xaabbcc, 1.5);
+    // Directional "streetlight" - warmer, dimmer
+    const moon = new THREE.DirectionalLight(0xffaa77, 0.6);
     moon.position.set(50, 100, 30);
     this.scene.add(moon);
 
@@ -254,6 +255,10 @@ export class Game {
     this.trickSystem = new TrickSystem(this.hud);
     this.powerUpSystem = new PowerUpSystem(this.scene);
     this.driftTrailSystem = new DriftTrailSystem(this.scene);
+    this.rainSystem = new RainSystem(this.scene);
+    
+    // Make streets wet
+    this.rainSystem.makeRoadWet(this.city.roads.roadMeshes || []);
     
     // Power-up collection callback
     this.powerUpSystem.setOnCollect((type) => {
@@ -299,6 +304,7 @@ export class Game {
     this.minimap?.dispose();
     this.gpsArrow?.dispose();
     this.driftTrailSystem?.clear();
+    this.rainSystem?.dispose();
 
     // Remove and re-create effects
     this.effects = new Effects(this.scene);
@@ -452,6 +458,9 @@ export class Game {
       this.player.physics.driftAmount,
       this.player.physics.getAbsSpeed()
     );
+
+    // Update rain
+    this.rainSystem.update(dt, this.player.physics.x, this.player.physics.z);
 
     // Apply accumulated time bonuses from tricks
     const timeBonus = this.trickSystem.getAndClearPendingTimeBonus();

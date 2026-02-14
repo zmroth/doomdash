@@ -36,13 +36,13 @@ export const CAR_LENGTH = 4.5;
 export const CAR_HEIGHT = 1.8;
 
 // ── Camera ──
-export const CAMERA_DISTANCE = 14;
-export const CAMERA_HEIGHT = 8;
-export const CAMERA_LOOK_AHEAD = 6;
-export const CAMERA_SMOOTHING = 0.08;
+export const CAMERA_DISTANCE = 10; // Closer to car
+export const CAMERA_HEIGHT = 4; // Lower angle
+export const CAMERA_LOOK_AHEAD = 8;
+export const CAMERA_SMOOTHING = 0.06; // Slightly smoother
 
 // ── Zombies ──
-export const ZOMBIE_COUNT = 120;
+export const ZOMBIE_COUNT = 200; // More zombies for crowded atmosphere
 export const ZOMBIE_WALK_SPEED = 5;
 export const ZOMBIE_SPRINT_SPEED = 12;
 export const ZOMBIE_SPRINT_DURATION = 2.5;
@@ -104,9 +104,10 @@ export const HORDE_SPAWN_RATE = 3; // zombies per second during horde
 // ── Rendering ──
 export const RENDER_WIDTH = 960;
 export const RENDER_HEIGHT = 540;
-export const FOG_NEAR = 60;
-export const FOG_FAR = 200;
-export const FOG_COLOR = 0x0a0a1e; // dark blue night sky, NOT black
+export const FOG_NEAR = 30;
+export const FOG_FAR = 120;
+export const FOG_COLOR = 0x050510; // Near-black fog for dense atmosphere
+export const FOG_DENSITY = 0.025;
 
 // ── PS1 Visual Effects ──
 export const PS1_VERTEX_SNAP_PRECISION = 0.05;

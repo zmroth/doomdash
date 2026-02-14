@@ -56,6 +56,10 @@ const postFragmentShader = /* glsl */ `
     // PS1 color quantization - reduce to ~32 levels per channel (15-bit color)
     vec3 quantColor = floor(color.rgb * 31.0 + 0.5) / 31.0;
     
+    // Crush blacks for darker, more contrasty look
+    quantColor = pow(quantColor, vec3(1.2)); // Gamma curve to darken shadows
+    quantColor = max(quantColor - 0.08, 0.0) / (1.0 - 0.08); // Lift blacks then normalize
+    
     // Bayer dithering to smooth quantization bands
     float dither = bayer(uv * u_resolution) * u_ditherAmount - (u_ditherAmount * 0.5);
     color.rgb = quantColor + dither;

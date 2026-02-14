@@ -224,65 +224,45 @@ export class HUD {
   showPlaying(): void {
     this.clearAll();
 
-    // App overlay - designed to look like a phone notification panel
+    // Minimal atmospheric overlay
     this.appOverlay = document.createElement('div');
-    this.appOverlay.className = 'app-overlay';
+    this.appOverlay.className = 'app-overlay minimal';
     this.appOverlay.innerHTML = `
-      <div class="app-header">
-        <div class="app-logo">DOOMDASH</div>
-        <div class="app-status">ONLINE</div>
+      <div class="hud-top">
+        <div class="hud-stars">★★★☆☆</div>
+        <div class="hud-cash">$0</div>
       </div>
-      <div class="order-info">
-        <div class="order-phase">AWAITING ORDER</div>
-        <div class="order-detail">Stand by for assignment...</div>
-      </div>
-      <div class="app-stats">
-        <div class="stat">
-          <div class="stat-label">RATING</div>
-          <div class="stat-value stars-val">&#9733; 3.0</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">EARNINGS</div>
-          <div class="stat-value earnings-val">$0</div>
-        </div>
+      <div class="hud-bottom">
+        <div class="hud-order">AWAITING ORDER</div>
       </div>
     `;
     this.container.appendChild(this.appOverlay);
 
-    // Noise indicator - redesigned as a sound wave meter
+    // Minimal noise indicator - just a bar
     this.noiseEl = document.createElement('div');
-    this.noiseEl.className = 'noise-indicator';
+    this.noiseEl.className = 'noise-indicator minimal';
     this.noiseEl.innerHTML = `
-      <div class="noise-icon">&#9835;</div>
-      <div class="noise-meter">
-        <div class="noise-bar"><div class="noise-bar-fill" style="width: 0%"></div></div>
-      </div>
-      <div class="noise-label">QUIET</div>
+      <div class="noise-bar"><div class="noise-bar-fill" style="width: 0%"></div></div>
     `;
     this.container.appendChild(this.noiseEl);
 
-    // Speed display
+    // Speed - just the number, big
     this.speedEl = document.createElement('div');
-    this.speedEl.className = 'speed-display';
-    this.speedEl.innerHTML = `<span class="speed-num">0</span><span class="speed-unit">MPH</span>`;
+    this.speedEl.className = 'speed-display minimal';
+    this.speedEl.innerHTML = `<span class="speed-num">0</span>`;
     this.container.appendChild(this.speedEl);
 
-    // Damage meter
+    // Damage - minimal bar
     this.damageEl = document.createElement('div');
-    this.damageEl.className = 'damage-indicator';
-    this.damageEl.innerHTML = `
-      <div class="damage-label">DMG</div>
-      <div class="damage-meter">
-        <div class="damage-bar-fill" style="width: 0%"></div>
-      </div>
-    `;
+    this.damageEl.className = 'damage-indicator minimal';
+    this.damageEl.innerHTML = `<div class="damage-bar-fill" style="width: 0%"></div>`;
     this.container.appendChild(this.damageEl);
 
     // Controller status indicator
     const controllerStatus = document.createElement('div');
     controllerStatus.className = 'controller-indicator';
     controllerStatus.id = 'controller-indicator';
-    controllerStatus.innerHTML = '🎮 Checking...';
+    controllerStatus.innerHTML = '🎮';
     this.container.appendChild(controllerStatus);
   }
 
