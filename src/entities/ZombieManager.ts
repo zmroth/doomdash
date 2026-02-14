@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Zombie } from './Zombie.ts';
+import { Zombie, type ZombieType } from './Zombie.ts';
 import {
   ZOMBIE_COUNT,
   CHAIN_REACTION_RADIUS,
@@ -71,9 +71,19 @@ export class ZombieManager {
       }
       if (insideBuilding) continue;
 
-      this.zombies.push(new Zombie(x, z, this.scene));
+      // Determine zombie type based on random distribution
+      const type = this.getRandomZombieType();
+      this.zombies.push(new Zombie(x, z, this.scene, type));
       spawned++;
     }
+  }
+
+  private getRandomZombieType(): ZombieType {
+    const roll = Math.random();
+    if (roll < 0.7) return 'normal';      // 70% normal
+    if (roll < 0.85) return 'sprinter';   // 15% sprinter
+    if (roll < 0.95) return 'tank';       // 10% tank
+    return 'screamer';                     // 5% screamer
   }
 
   /** Spawn additional zombies mid-game for escalation. Avoids player vicinity. */
@@ -90,7 +100,9 @@ export class ZombieManager {
       const nearestCol = Math.round(x / CELL_SIZE) * CELL_SIZE;
       const nearestRow = Math.round(z / CELL_SIZE) * CELL_SIZE;
       if (Math.abs(x - nearestCol) > ROAD_WIDTH && Math.abs(z - nearestRow) > ROAD_WIDTH) continue;
-      this.zombies.push(new Zombie(x, z, this.scene));
+      
+      const type = this.getRandomZombieType();
+      this.zombies.push(new Zombie(x, z, this.scene, type));
       spawned++;
     }
   }
@@ -129,6 +141,8 @@ export class ZombieManager {
   }
 
   checkNoiseWake(playerX: number, playerZ: number, noiseRadius: number): void {
+    const screamerWakes: Zombie[] = [];
+    
     for (const zombie of this.zombies) {
       const wasDormant = zombie.state === 'DORMANT';
       const wasChasing = zombie.state === 'CHASING';
@@ -138,12 +152,37 @@ export class ZombieManager {
       if (dist < noiseRadius) {
         const noiseAtZombie = 1 - dist / noiseRadius;
         if (noiseAtZombie > zombie.wakeThreshold) {
-          zombie.wake(playerX, playerZ);
+          const isScreamer = zombie.wake(playerX, playerZ);
+          
+          // Track screamers for special handling
+          if (isScreamer) {
+            screamerWakes.push(zombie);
+          }
+          
           // Only trigger chain reaction for newly woken zombies
           if (wasDormant) {
             this.triggerChainReaction(zombie.x, zombie.z, zombie);
           }
         }
+      }
+    }
+    
+    // Screamers wake ALL nearby dormant zombies immediately
+    for (const screamer of screamerWakes) {
+      this.handleScreamerWake(screamer);
+    }
+  }
+
+  private handleScreamerWake(screamer: Zombie): void {
+    const SCREAM_RADIUS = 40; // Larger radius for scream
+    
+    for (const zombie of this.zombies) {
+      if (zombie === screamer || zombie.state !== 'DORMANT') continue;
+      
+      const dist = distance2D(zombie.x, zombie.z, screamer.x, screamer.z);
+      if (dist < SCREAM_RADIUS) {
+        zombie.wake(screamer.x, screamer.z);
+        this.triggerChainReaction(zombie.x, zombie.z, zombie);
       }
     }
   }
