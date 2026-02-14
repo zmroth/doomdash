@@ -84,11 +84,16 @@ export interface OrderTier {
 }
 
 export const ORDER_TIERS: OrderTier[] = [
-  { minStars: 1.0, maxStars: 3.5, time: 90, minPay: 15, maxPay: 25, risk: 'LOW' },
-  { minStars: 3.5, maxStars: 4.0, time: 75, minPay: 25, maxPay: 40, risk: 'MEDIUM' },
-  { minStars: 4.0, maxStars: 4.5, time: 60, minPay: 40, maxPay: 60, risk: 'HIGH' },
-  { minStars: 4.5, maxStars: 5.0, time: 45, minPay: 60, maxPay: 100, risk: 'EXTREME' },
+  { minStars: 1.0, maxStars: 3.5, time: 60, minPay: 15, maxPay: 25, risk: 'LOW' },
+  { minStars: 3.5, maxStars: 4.0, time: 50, minPay: 25, maxPay: 40, risk: 'MEDIUM' },
+  { minStars: 4.0, maxStars: 4.5, time: 40, minPay: 40, maxPay: 60, risk: 'HIGH' },
+  { minStars: 4.5, maxStars: 5.0, time: 30, minPay: 60, maxPay: 100, risk: 'EXTREME' },
 ];
+
+// ── Time Pressure ──
+export const TIME_BONUS_FOR_TRICK = 2; // seconds per trick point
+export const TIME_PENALTY_FOR_COLLISION = 5; // seconds lost on collision
+export const TIME_LOW_THRESHOLD = 10; // seconds when "rush mode" kicks in
 
 // ── Rendering ──
 export const RENDER_WIDTH = 960;

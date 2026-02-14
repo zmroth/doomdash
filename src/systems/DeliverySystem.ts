@@ -10,6 +10,9 @@ import {
   ORDER_ACCEPT_TIME,
   STREAK_MULTIPLIERS,
   STREAK_TIME_WINDOW,
+  TIME_BONUS_FOR_TRICK,
+  TIME_PENALTY_FOR_COLLISION,
+  TIME_LOW_THRESHOLD,
 } from '../config.ts';
 import { distance2D, clamp, lerp } from '../utils/math.ts';
 import type { CityData } from '../world/CityGenerator.ts';
@@ -323,5 +326,29 @@ export class DeliverySystem {
       return { x: this.currentOrder.deliveryX, z: this.currentOrder.deliveryZ, phase: 'DELIVERING' };
     }
     return null;
+  }
+
+  // Time pressure mechanics
+  addTimeBonus(trickPoints: number): void {
+    if (this.state !== 'PICKING_UP' && this.state !== 'DELIVERING') return;
+    const bonus = Math.floor(trickPoints * TIME_BONUS_FOR_TRICK);
+    this.orderTimer += bonus;
+    if (bonus > 0) {
+      this.hud.addNotification(`+${bonus}s STYLE BONUS!`);
+    }
+  }
+
+  onCollisionPenalty(): void {
+    if (this.state !== 'PICKING_UP' && this.state !== 'DELIVERING') return;
+    this.orderTimer -= TIME_PENALTY_FOR_COLLISION;
+    this.hud.addNotification(`-${TIME_PENALTY_FOR_COLLISION}s COLLISION!`, true);
+  }
+
+  isTimeLow(): boolean {
+    return this.orderTimer <= TIME_LOW_THRESHOLD && (this.state === 'PICKING_UP' || this.state === 'DELIVERING');
+  }
+
+  getTimeRemaining(): number {
+    return this.orderTimer;
   }
 }
