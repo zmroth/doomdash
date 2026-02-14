@@ -10,7 +10,9 @@ import {
 } from './config.ts';
 import { generateCity, type CityData } from './world/CityGenerator.ts';
 import { generateMountainLevel, type MountainData } from './world/MountainLevelGenerator.ts';
+import { generateBeachLevel, type BeachData } from './world/BeachLevelGenerator.ts';
 import { updateStreetlights, resetStreetlightCount } from './world/Streetlight.ts';
+import { LevelManager, type LevelType } from './systems/LevelManager.ts';
 import { disposeBuildingTextures } from './world/Building.ts';
 import { PlayerCar } from './entities/PlayerCar.ts';
 import { ZombieManager } from './entities/ZombieManager.ts';
@@ -63,7 +65,11 @@ export class Game {
   // World
   private city!: CityData;
   private mountain!: MountainData;
-  private levelType: 'city' | 'mountain' = 'mountain'; // Default to mountain for testing
+  private beach!: BeachData;
+  private currentLevelType: LevelType = 'city';
+
+  // Level Manager
+  private levelManager: LevelManager;
 
   // UI
   private hud: HUD;
@@ -87,6 +93,9 @@ export class Game {
   private hintsShown = false;
 
   constructor(canvas: HTMLCanvasElement) {
+    // Level Manager
+    this.levelManager = new LevelManager();
+
     // Renderer
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -176,34 +185,60 @@ export class Game {
     // Sky dome
     this.skyDome = createSkyDome(this.scene);
 
-    // Generate world based on level type
+    // Generate world based on selected level
     disposeBuildingTextures();
     resetStreetlightCount();
 
-    if (this.levelType === 'mountain') {
-      // Mountain environment - misty blue-gray fog
-      const mountainFogColor = 0x8090a0;
-      this.renderer.setClearColor(mountainFogColor);
-      this.scene.fog = new THREE.Fog(mountainFogColor, FOG_NEAR, FOG_FAR);
-      this.scene.background = new THREE.Color(mountainFogColor);
+    this.currentLevelType = this.levelManager.getCurrentLevel();
+    const seed = Math.floor(Math.random() * 10000);
 
-      this.mountain = generateMountainLevel(this.scene, Math.floor(Math.random() * 10000));
-      // Convert mountain data to city data format for compatibility
-      this.city = {
-        roads: this.mountain.roads,
-        buildings: this.mountain.cabins,
-        restaurants: this.mountain.restaurants,
-        deliveryPoints: this.mountain.deliveryPoints,
-        streetlights: this.mountain.streetlights,
-        obstacles: this.mountain.obstacles as any, // Mountain obstacles are compatible
-        parkedCars: [],
-      };
-    } else {
-      // City environment - dark night fog
-      this.renderer.setClearColor(FOG_COLOR);
-      this.scene.fog = new THREE.Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
-      this.scene.background = new THREE.Color(FOG_COLOR);
-      this.city = generateCity(this.scene, Math.floor(Math.random() * 10000));
+    switch (this.currentLevelType) {
+      case 'beach':
+        // Beach environment - sandy colors with ocean blue
+        const beachFogColor = 0xc4a77d;
+        this.renderer.setClearColor(beachFogColor);
+        this.scene.fog = new THREE.Fog(beachFogColor, FOG_NEAR, FOG_FAR + 50);
+        this.scene.background = new THREE.Color(beachFogColor);
+
+        this.beach = generateBeachLevel(this.scene, seed);
+        this.city = {
+          roads: this.beach.roads,
+          buildings: this.beach.buildings,
+          restaurants: this.beach.restaurants,
+          deliveryPoints: this.beach.deliveryPoints,
+          streetlights: this.beach.streetlights,
+          obstacles: this.beach.obstacles as any,
+          parkedCars: [],
+        };
+        break;
+
+      case 'mountain':
+        // Mountain environment - misty blue-gray fog
+        const mountainFogColor = 0x8090a0;
+        this.renderer.setClearColor(mountainFogColor);
+        this.scene.fog = new THREE.Fog(mountainFogColor, FOG_NEAR, FOG_FAR);
+        this.scene.background = new THREE.Color(mountainFogColor);
+
+        this.mountain = generateMountainLevel(this.scene, seed);
+        this.city = {
+          roads: this.mountain.roads,
+          buildings: this.mountain.cabins,
+          restaurants: this.mountain.restaurants,
+          deliveryPoints: this.mountain.deliveryPoints,
+          streetlights: this.mountain.streetlights,
+          obstacles: this.mountain.obstacles as any,
+          parkedCars: [],
+        };
+        break;
+
+      case 'city':
+      default:
+        // City environment - dark night fog
+        this.renderer.setClearColor(FOG_COLOR);
+        this.scene.fog = new THREE.Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
+        this.scene.background = new THREE.Color(FOG_COLOR);
+        this.city = generateCity(this.scene, seed);
+        break;
     }
 
     // Player
@@ -317,11 +352,38 @@ export class Game {
 
   private win(): void {
     this.state = 'WIN';
+
+    // Track level completion
+    const earnings = this.deliverySystem.getEarnings();
+    const deliveries = this.deliverySystem.getDeliveriesCompleted();
+    this.levelManager.completeLevel(earnings, deliveries);
+
+    // Check if next level unlocked
+    const nextLevel = this.levelManager.getNextLevel();
+    const totalEarnings = this.levelManager.getTotalEarnings();
+
     this.hud.showWin(
-      this.deliverySystem.getEarnings(),
-      this.deliverySystem.getDeliveriesCompleted(),
-      this.deliverySystem.getStars()
+      earnings,
+      deliveries,
+      this.deliverySystem.getStars(),
+      nextLevel,
+      totalEarnings
     );
+  }
+
+  // Level selection
+  showLevelSelect(): void {
+    this.state = 'TITLE';
+    const levels = this.levelManager.getLevels();
+    this.hud.showLevelSelect(levels, (levelType: LevelType) => {
+      if (this.levelManager.setCurrentLevel(levelType)) {
+        this.startGame();
+      }
+    });
+  }
+
+  getLevelManager(): LevelManager {
+    return this.levelManager;
   }
 
   update(timestamp: number): void {
