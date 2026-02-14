@@ -97,6 +97,19 @@ export const FOG_NEAR = 60;
 export const FOG_FAR = 200;
 export const FOG_COLOR = 0x0a0a1e; // dark blue night sky, NOT black
 
+// ── PS1 Visual Effects ──
+export const PS1_VERTEX_SNAP_PRECISION = 0.05;
+export const PS1_SCANLINE_INTENSITY = 0.15;
+export const PS1_CURVATURE = 0.08;
+export const PS1_VIGNETTE = 0.3;
+export const PS1_DITHER_AMOUNT = 0.02;
+export const PS1_COLOR_LEVELS = 31; // 15-bit color (32 levels per channel)
+
+// ── Screen Shake ──
+export const SHAKE_COLLISION_INTENSITY = 0.8;
+export const SHAKE_LANDING_INTENSITY = 0.4;
+export const SHAKE_DECAY = 0.92;
+
 // ── Obstacles ──
 export const OBSTACLE_DENSITY = 0.2;
 
