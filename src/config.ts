@@ -103,3 +103,44 @@ export const OBSTACLE_DENSITY = 0.2;
 // ── Rival ──
 export const RIVAL_SPEED = 35;
 export const RIVAL_NOISE = 0.9;
+
+// ── Power-Ups ──
+export type PowerUpType = 'SPEED_BOOST' | 'NOISE_DAMPENER' | 'REPAIR_KIT' | 'TIME_BONUS';
+
+export const POWERUP_MAX_ACTIVE = 3;
+export const POWERUP_SPAWN_INTERVAL = 15; // seconds
+export const POWERUP_COLLECT_RADIUS = 3;
+export const POWERUP_FLOAT_HEIGHT = 1.5;
+
+interface PowerUpConfig {
+  duration: number; // seconds, 0 for instant
+  color: number;
+  label: string;
+}
+
+export const POWERUP_CONFIGS: Record<PowerUpType, PowerUpConfig> = {
+  SPEED_BOOST: { duration: 8, color: 0xffcc00, label: 'SPEED BOOST' },
+  NOISE_DAMPENER: { duration: 10, color: 0x4488ff, label: 'STEALTH MODE' },
+  REPAIR_KIT: { duration: 0, color: 0x00ff66, label: 'REPAIR KIT' },
+  TIME_BONUS: { duration: 0, color: 0x00e5ff, label: '+15 SECONDS' },
+};
+
+// ── High Scores ──
+export const HIGH_SCORE_KEY = 'doomdash_highscores';
+export const MAX_HIGH_SCORES = 10;
+
+export interface HighScoreEntry {
+  name: string;
+  score: number;
+  date: string;
+  deliveries: number;
+}
+
+// ── Streak System ──
+export const STREAK_MULTIPLIERS = [1.0, 1.2, 1.5, 2.0, 2.5, 3.0];
+export const STREAK_TIME_WINDOW = 30; // seconds to maintain streak
+
+// ── Weather ──
+export type WeatherType = 'CLEAR' | 'RAIN' | 'FOG';
+export const WEATHER_CHANGE_INTERVAL = 60; // seconds
+export const WEATHER_TRANSITION_TIME = 5; // seconds to transition

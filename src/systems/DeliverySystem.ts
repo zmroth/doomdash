@@ -8,6 +8,8 @@ import {
   VIP_STAR_THRESHOLD,
   ORDER_TIERS,
   ORDER_ACCEPT_TIME,
+  STREAK_MULTIPLIERS,
+  STREAK_TIME_WINDOW,
 } from '../config.ts';
 import { distance2D, clamp, lerp } from '../utils/math.ts';
 import type { CityData } from '../world/CityGenerator.ts';
@@ -42,6 +44,11 @@ export class DeliverySystem {
   private consecutiveMisses = 0;
   private deactivated = false;
   private vipComplete = false;
+
+  // Streak system
+  private streakCount = 0;
+  private lastDeliveryTime = 0;
+  private streakMultiplier = 1.0;
 
   private currentOrder: Order | null = null;
   private orderTimer = 0;
@@ -216,7 +223,25 @@ export class DeliverySystem {
 
     const gain = lerp(STAR_GAIN_MIN, STAR_GAIN_MAX, Math.random());
     this.stars = clamp(this.stars + gain, 1.0, 5.0);
-    this.earnings += this.currentOrder.payout;
+
+    // Update streak
+    const now = Date.now();
+    const timeSinceLast = (now - this.lastDeliveryTime) / 1000;
+
+    if (timeSinceLast < STREAK_TIME_WINDOW || this.streakCount === 0) {
+      this.streakCount++;
+    } else {
+      this.streakCount = 1;
+    }
+    this.lastDeliveryTime = now;
+
+    // Calculate multiplier from streak
+    const multiplierIndex = Math.min(this.streakCount - 1, STREAK_MULTIPLIERS.length - 1);
+    this.streakMultiplier = STREAK_MULTIPLIERS[multiplierIndex];
+
+    // Apply multiplier to payout
+    const boostedPayout = Math.floor(this.currentOrder.payout * this.streakMultiplier);
+    this.earnings += boostedPayout;
     this.deliveriesCompleted++;
     this.consecutiveMisses = 0;
 
@@ -225,9 +250,14 @@ export class DeliverySystem {
       return;
     }
 
-    this.hud.addNotification(
-      `Delivered! +$${this.currentOrder.payout} | Rating: ${this.stars.toFixed(1)}`
-    );
+    // Build notification with streak info
+    let notification = `Delivered! +$${boostedPayout}`;
+    if (this.streakCount > 1) {
+      notification += ` (${this.streakMultiplier}x streak!)`;
+    }
+    notification += ` | Rating: ${this.stars.toFixed(1)}`;
+
+    this.hud.addNotification(notification);
 
     this.currentOrder = null;
     this.state = 'IDLE';
@@ -237,6 +267,8 @@ export class DeliverySystem {
   private failDelivery(): void {
     this.stars = clamp(this.stars - STAR_LOSS, 1.0, 5.0);
     this.consecutiveMisses++;
+    this.streakCount = 0; // Reset streak on failure
+    this.streakMultiplier = 1.0;
 
     this.hud.addNotification('Delivery failed. Customer was not pleased.', true);
 
@@ -268,6 +300,14 @@ export class DeliverySystem {
 
   getDeliveriesCompleted(): number {
     return this.deliveriesCompleted;
+  }
+
+  getStreakCount(): number {
+    return this.streakCount;
+  }
+
+  getStreakMultiplier(): number {
+    return this.streakMultiplier;
   }
 
   getState(): DeliveryState {
