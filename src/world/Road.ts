@@ -16,7 +16,7 @@ export interface RoadNetworkOptions {
 
 export class RoadNetwork {
   nodes: RoadNode[][] = [];
-  private roadMeshes: THREE.Mesh[] = [];
+  roadMeshes: THREE.Mesh[] = [];
 
   // Track which road segments exist (for varied layout)
   hSegments: boolean[][] = []; // hSegments[row][col] = horizontal segment from col to col+1 at row
