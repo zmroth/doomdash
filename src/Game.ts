@@ -224,14 +224,64 @@ export class Game {
     }
   }
 
+  private boundResizeHandler: () => void;
+
   private restartGame(): void {
+    // Clean up all timers
     this.hintTimers.forEach(clearTimeout);
     this.hintTimers = [];
+
+    // Dispose all systems to prevent memory leaks
     this.effects.dispose();
-    this.effects = new Effects(this.scene);
     this.minimap?.dispose();
     this.gpsArrow?.dispose();
+    this.player?.dispose();
+    this.zombieManager?.dispose();
+    this.postProcessing?.dispose?.();
+
+    // Remove and re-create effects
+    this.effects = new Effects(this.scene);
+
     this.startGame();
+  }
+
+  dispose(): void {
+    // Clean up all resources to prevent memory leaks
+    this.hintTimers.forEach(clearTimeout);
+    this.hintTimers = [];
+
+    this.effects?.dispose();
+    this.player?.dispose();
+    this.zombieManager?.dispose();
+    this.minimap?.dispose();
+    this.gpsArrow?.dispose();
+    this.postProcessing?.dispose?.();
+    this.audio?.dispose?.();
+
+    // Remove event listeners
+    if (this.boundResizeHandler) {
+      window.removeEventListener('resize', this.boundResizeHandler);
+    }
+
+    // Dispose renderer
+    this.renderer.dispose();
+
+    // Clear scene
+    while (this.scene.children.length > 0) {
+      const child = this.scene.children[0];
+      this.scene.remove(child);
+      if ((child as THREE.Mesh).geometry) {
+        (child as THREE.Mesh).geometry.dispose();
+      }
+      if ((child as THREE.Mesh).material) {
+        const mat = (child as THREE.Mesh).material;
+        if (Array.isArray(mat)) {
+          mat.forEach(m => m.dispose());
+        } else {
+          mat.dispose();
+        }
+      }
+    }
   }
 
   private gameOver(reason: GameOverReason): void {
