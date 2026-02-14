@@ -451,6 +451,15 @@ export class Game {
       this.cameraController.shake(0.3 + Math.sin(this.time * 20) * 0.2, 0.95, 'rumble');
     }
 
+    // Horde event effects
+    if (this.zombieManager.isHordeActive()) {
+      this.cameraController.shake(0.4 + Math.sin(this.time * 15) * 0.3, 0.98, 'rumble');
+      const hordeProgress = this.zombieManager.getHordeProgress();
+      if (Math.floor(this.time) % 5 === 0 && Math.random() < 0.3) {
+        this.hud.showPopup('HORDE INCOMING!', '#ff0000');
+      }
+    }
+
     // Apply slow-mo time scale to dt
     const timeScale = this.cameraController.getTimeScale();
     dt *= timeScale;

@@ -8,6 +8,10 @@ import {
   CELL_SIZE,
   ROAD_WIDTH,
   WORLD_SIZE,
+  HORDE_INTERVAL_MIN,
+  HORDE_INTERVAL_MAX,
+  HORDE_DURATION,
+  HORDE_SPAWN_RATE,
 } from '../config.ts';
 import { distance2D } from '../utils/math.ts';
 import type { CityData } from '../world/CityGenerator.ts';
@@ -18,6 +22,13 @@ export class ZombieManager {
   zombies: Zombie[] = [];
   private chainQueue: { zombie: Zombie; timer: number }[] = [];
   lastNearMissCount = 0; // readable by Game.ts for near-miss detection
+
+  // Horde event state
+  private hordeTimer = 0;
+  private hordeInterval = HORDE_INTERVAL_MIN + Math.random() * (HORDE_INTERVAL_MAX - HORDE_INTERVAL_MIN);
+  private hordeActive = false;
+  private hordeDuration = 0;
+  private hordeSpawnAccumulator = 0;
 
   constructor(private scene: THREE.Scene, city: CityData) {
     this.spawnZombies(city);
@@ -129,6 +140,9 @@ export class ZombieManager {
       }
     }
 
+    // Update horde events
+    this.updateHorde(playerX, playerZ, dt);
+
     // Near-miss detection: count dormant zombies very close to player
     this.lastNearMissCount = 0;
     for (const zombie of this.zombies) {
@@ -138,6 +152,65 @@ export class ZombieManager {
         this.lastNearMissCount++;
       }
     }
+  }
+
+  private updateHorde(playerX: number, playerZ: number, dt: number): void {
+    if (this.hordeActive) {
+      // Active horde - spawn zombies rapidly
+      this.hordeDuration -= dt;
+      this.hordeSpawnAccumulator += dt;
+
+      if (this.hordeSpawnAccumulator >= 1.0 / HORDE_SPAWN_RATE) {
+        this.spawnHordeZombie(playerX, playerZ);
+        this.hordeSpawnAccumulator = 0;
+      }
+
+      if (this.hordeDuration <= 0) {
+        this.hordeActive = false;
+        this.hordeInterval = HORDE_INTERVAL_MIN + Math.random() * (HORDE_INTERVAL_MAX - HORDE_INTERVAL_MIN);
+      }
+    } else {
+      // Countdown to next horde
+      this.hordeTimer += dt;
+      if (this.hordeTimer >= this.hordeInterval) {
+        this.startHorde();
+      }
+    }
+  }
+
+  private startHorde(): void {
+    this.hordeActive = true;
+    this.hordeDuration = HORDE_DURATION;
+    this.hordeTimer = 0;
+    this.hordeSpawnAccumulator = 0;
+  }
+
+  private spawnHordeZombie(playerX: number, playerZ: number): void {
+    // Spawn just outside view range
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 40 + Math.random() * 20; // 40-60 units away
+    const x = playerX + Math.cos(angle) * dist;
+    const z = playerZ + Math.sin(angle) * dist;
+
+    // Must be near a road
+    const nearestCol = Math.round(x / CELL_SIZE) * CELL_SIZE;
+    const nearestRow = Math.round(z / CELL_SIZE) * CELL_SIZE;
+    if (Math.abs(x - nearestCol) > ROAD_WIDTH && Math.abs(z - nearestRow) > ROAD_WIDTH) return;
+
+    // Horde zombies are more likely to be sprinters
+    const type = Math.random() < 0.6 ? 'sprinter' : this.getRandomZombieType();
+    const zombie = new Zombie(x, z, this.scene, type);
+    zombie.wake(playerX, playerZ); // Wake immediately
+    this.zombies.push(zombie);
+  }
+
+  isHordeActive(): boolean {
+    return this.hordeActive;
+  }
+
+  getHordeProgress(): number {
+    if (!this.hordeActive) return 0;
+    return this.hordeDuration / HORDE_DURATION;
   }
 
   checkNoiseWake(playerX: number, playerZ: number, noiseRadius: number): void {
