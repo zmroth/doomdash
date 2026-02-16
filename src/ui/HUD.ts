@@ -42,7 +42,7 @@ export class HUD {
     this.titleEl.innerHTML = `
       <div class="title-bg">
         <div class="title-app-bar">
-          <span class="title-version">v6.6.6</span>
+          <span class="title-version">v6.6.7</span>
           <span class="title-signal">NO SIGNAL</span>
         </div>
         <h1 class="title-logo">DOOM<span class="title-dash">DASH</span></h1>
@@ -613,6 +613,7 @@ export class HUD {
     el.className = 'notification' + (isWarning ? ' warning' : '');
     el.innerHTML = `<span class="notif-icon">${isWarning ? '&#9888;' : '&#9679;'}</span> ${text}`;
     this.notificationsEl.appendChild(el);
+    while (this.notificationsEl.children.length > 3) { this.notificationsEl.removeChild(this.notificationsEl.children[0]); }
 
     this.activeTimers.push(window.setTimeout(() => {
       el.classList.add('fading');

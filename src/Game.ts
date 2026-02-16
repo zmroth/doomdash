@@ -99,6 +99,7 @@ export class Game {
   private lastDeliveryState = '';
   private lastChasingCount = 0;
   private hornWasActive = false;
+  private collisionCooldown = 0;
   private hintTimers: number[] = [];
   private hintsShown = false;
 
@@ -132,16 +133,16 @@ export class Game {
     // ── LIGHTING ──
     // Dark, atmospheric lighting for moody night driving
 
-    // Dim ambient - darker atmosphere
-    const ambient = new THREE.AmbientLight(0x334455, 1.2);
+    // Ambient - bright enough to see everything
+    const ambient = new THREE.AmbientLight(0x445566, 3.0);
     this.scene.add(ambient);
 
     // Hemisphere - cooler tones for night
-    const hemi = new THREE.HemisphereLight(0x445566, 0x1a1a2e, 0.8);
+    const hemi = new THREE.HemisphereLight(0x556677, 0x1a1a2e, 1.0);
     this.scene.add(hemi);
 
-    // Directional "streetlight" - warmer, dimmer
-    const moon = new THREE.DirectionalLight(0xffaa77, 0.6);
+    // Directional "moonlight" - warmer accent
+    const moon = new THREE.DirectionalLight(0xffaa77, 0.8);
     moon.position.set(50, 100, 30);
     this.scene.add(moon);
 
@@ -179,6 +180,7 @@ export class Game {
     this.deathTimer = 0;
     this.lastChasingCount = 0;
     this.hornWasActive = false;
+    this.collisionCooldown = 0;
 
     // Init audio (requires user gesture - startGame is called from button click)
     this.audio.init();
@@ -508,12 +510,14 @@ export class Game {
       noise.radius
     );
 
-    // Collisions
+    // Collisions (1.5s cooldown to prevent spam)
+    this.collisionCooldown -= dt;
     const collisionHappened = this.collisionSystem.checkCarCollisions(
       this.player.physics,
       this.zombieManager
     );
-    if (collisionHappened) {
+    if (collisionHappened && this.collisionCooldown <= 0) {
+      this.collisionCooldown = 1.5;
       this.cameraController.shake(0.5, 0.9, 'impact');
       this.noiseSystem.triggerCollisionNoise();
       this.audio.playCollision();
@@ -707,7 +711,7 @@ export class Game {
     // Passive-aggressive notifications
     this.notificationTimer -= dt;
     if (this.notificationTimer <= 0) {
-      this.notificationTimer = 15 + Math.random() * 20;
+      this.notificationTimer = 25 + Math.random() * 35;
       let category: 'speed' | 'idle' | 'zombieNear' | 'generic' = 'generic';
       if (this.player.physics.getAbsSpeed() > 35) category = 'speed';
       else if (this.player.physics.getAbsSpeed() < 2) category = 'idle';

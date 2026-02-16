@@ -104,10 +104,10 @@ export const HORDE_SPAWN_RATE = 3; // zombies per second during horde
 // ── Rendering ──
 export const RENDER_WIDTH = 960;
 export const RENDER_HEIGHT = 540;
-export const FOG_NEAR = 30;
-export const FOG_FAR = 120;
-export const FOG_COLOR = 0x050510; // Near-black fog for dense atmosphere
-export const FOG_DENSITY = 0.025;
+export const FOG_NEAR = 50;
+export const FOG_FAR = 180;
+export const FOG_COLOR = 0x0a0a1a; // Dark blue-black fog, not pitch black
+export const FOG_DENSITY = 0.006;
 
 // ── PS1 Visual Effects ──
 export const PS1_VERTEX_SNAP_PRECISION = 0.05;

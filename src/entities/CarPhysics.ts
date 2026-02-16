@@ -64,7 +64,7 @@ export class CarPhysics {
     this.speed *= Math.pow(DRAG_COEFFICIENT, dt * 60);
 
     // Clamp speed - lower max when damaged
-    const effectiveMax = MAX_SPEED * (1 - this.damage * 0.2);
+    const effectiveMax = MAX_SPEED * (1 - this.damage * 0.1);
     this.speed = clamp(this.speed, -effectiveMax * 0.3, effectiveMax);
 
     const absSpeed = Math.abs(this.speed);
@@ -134,7 +134,7 @@ export class CarPhysics {
 
     // Damage proportional to impact speed
     const impactSpeed = Math.abs(this.speed);
-    const damageAmount = (impactSpeed / MAX_SPEED) * 0.08; // ~8% damage at full speed
+    const damageAmount = (impactSpeed / MAX_SPEED) * 0.04; // ~4% damage at full speed
     this.damage = clamp(this.damage + damageAmount, 0, 1);
 
     this.speed *= Math.max(speedFactor, 0.5);

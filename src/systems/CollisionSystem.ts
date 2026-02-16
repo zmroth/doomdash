@@ -5,7 +5,7 @@ import type { CityData } from '../world/CityGenerator.ts';
 
 // Collision box fills the cell between roads with a margin so the car
 // doesn't phantom-collide when driving near the road edge
-const CELL_COLLISION_MARGIN = 1.5;
+const CELL_COLLISION_MARGIN = 4.0;
 const CELL_COLLISION_HALF = (CELL_SIZE - ROAD_WIDTH) / 2 - CELL_COLLISION_MARGIN;
 
 export class CollisionSystem {
@@ -82,7 +82,7 @@ export class CollisionSystem {
 
     // Car vs buildings - use FULL CELL collision box so car can't enter gap
     for (const b of this.city.buildings) {
-      if (this.pushOut(car, b.x, b.z, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.1)) {
+      if (this.pushOut(car, b.x, b.z, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.35)) {
         collided = true;
       }
     }
@@ -102,14 +102,14 @@ export class CollisionSystem {
 
     // Car vs restaurants - use FULL CELL collision box
     for (const r of this.city.restaurants) {
-      if (this.pushOut(car, r.x, r.z, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.1)) {
+      if (this.pushOut(car, r.x, r.z, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.35)) {
         collided = true;
       }
     }
 
     // Car vs delivery point buildings - use FULL CELL collision box
     for (const dp of this.city.deliveryPoints) {
-      if (this.pushOut(car, dp.buildingX, dp.buildingZ, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.1)) {
+      if (this.pushOut(car, dp.buildingX, dp.buildingZ, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.35)) {
         collided = true;
       }
     }
