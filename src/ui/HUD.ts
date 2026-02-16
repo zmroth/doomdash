@@ -42,7 +42,7 @@ export class HUD {
     this.titleEl.innerHTML = `
       <div class="title-bg">
         <div class="title-app-bar">
-          <span class="title-version">v6.6.7</span>
+          <span class="title-version">v6.6.8</span>
           <span class="title-signal">NO SIGNAL</span>
         </div>
         <h1 class="title-logo">DOOM<span class="title-dash">DASH</span></h1>
