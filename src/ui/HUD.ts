@@ -14,6 +14,7 @@ export class HUD {
   private noiseEl: HTMLElement | null = null;
   private speedEl: HTMLElement | null = null;
   private damageEl: HTMLElement | null = null;
+  private levelSelectEl: HTMLElement | null = null;
   private popupContainer: HTMLElement;
   private tutorialPage = 0;
   private activeTimers: number[] = [];
@@ -664,6 +665,8 @@ export class HUD {
     this.speedEl = null;
     this.damageEl?.remove();
     this.damageEl = null;
+    this.levelSelectEl?.remove();
+    this.levelSelectEl = null;
   }
 
   showLevelSelect(levels: LevelInfo[], onSelect: (levelType: LevelType) => void): void {
@@ -700,6 +703,7 @@ export class HUD {
     `;
 
     this.container.appendChild(levelSelectEl);
+    this.levelSelectEl = levelSelectEl;
 
     // Add click handlers
     levelSelectEl.querySelectorAll('.level-card').forEach(card => {

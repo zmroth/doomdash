@@ -12,6 +12,7 @@ import { createRestaurant, type RestaurantData } from './Restaurant.ts';
 import { createDeliveryPoint, type DeliveryPointData } from './DeliveryPoint.ts';
 import { createStreetlight, type StreetlightData } from './Streetlight.ts';
 import { createPS1Material } from '../graphics/PS1Shader.ts';
+import type { SolidProp, ZoneData } from './Zone.ts';
 
 // Mountain color palette
 const MOUNTAIN_COLORS = {
@@ -44,14 +45,8 @@ export interface MountainCabinData {
   mesh: THREE.Group;
 }
 
-export interface MountainData {
-  roads: RoadNetwork;
-  cabins: MountainCabinData[];
-  restaurants: RestaurantData[];
-  deliveryPoints: DeliveryPointData[];
-  streetlights: StreetlightData[];
-  obstacles: MountainObstacleData[];
-  trees: THREE.Group[];
+export interface MountainData extends ZoneData {
+  buildings: MountainCabinData[];
 }
 
 function createMountainObstacle(
@@ -64,6 +59,7 @@ function createMountainObstacle(
   let mesh: THREE.Mesh | THREE.Group;
   let width: number;
   let depth: number;
+  let rotation: number | undefined;
 
   switch (type) {
     case 0: {
@@ -88,6 +84,7 @@ function createMountainObstacle(
       mesh.position.set(x, 0.6, z);
       mesh.rotation.x = Math.PI / 2;
       mesh.rotation.z = rng.range(0, Math.PI * 2);
+      rotation = mesh.rotation.z + Math.PI / 2; // lying down, so z is its heading
       break;
     }
     case 2: {
@@ -193,7 +190,7 @@ function createMountainObstacle(
   }
 
   scene.add(mesh);
-  return { x, z, width, depth, rotation: mesh.rotation.y, mesh };
+  return { x, z, width, depth, rotation: rotation ?? mesh.rotation.y, mesh };
 }
 
 function createPineTree(
@@ -201,7 +198,7 @@ function createPineTree(
   z: number,
   rng: SeededRandom,
   scene: THREE.Scene
-): THREE.Group {
+): SolidProp {
   const group = new THREE.Group();
 
   // Trunk
@@ -229,7 +226,7 @@ function createPineTree(
 
   group.position.set(x, 0, z);
   scene.add(group);
-  return group;
+  return { x, z, width: 2, depth: 2, rotation: 0 };
 }
 
 function createMountainCabin(
@@ -239,7 +236,7 @@ function createMountainCabin(
   rng: SeededRandom,
   scene: THREE.Scene
 ): MountainCabinData {
-  const margin = 8;
+  const margin = 6; // same footprint as city buildings, to match the collision box
   const width = cellSize - margin * 2 - rng.range(0, 4);
   const depth = cellSize - margin * 2 - rng.range(0, 4);
   const height = 6 + rng.range(0, 4);
@@ -337,8 +334,7 @@ export function generateMountainLevel(scene: THREE.Scene, seed: number = 42): Mo
   const restaurants: RestaurantData[] = [];
   const deliveryPoints: DeliveryPointData[] = [];
   const streetlights: StreetlightData[] = [];
-  const obstacles: MountainObstacleData[] = [];
-  const trees: THREE.Group[] = [];
+  const obstacles: SolidProp[] = [];
 
   let restaurantIndex = 0;
 
@@ -421,7 +417,7 @@ export function generateMountainLevel(scene: THREE.Scene, seed: number = 42): Mo
           for (let i = 0; i < 8; i++) {
             const tx = cellX + rng.range(-10, 10);
             const tz = cellZ + rng.range(-10, 10);
-            trees.push(createPineTree(tx, tz, rng, scene));
+            obstacles.push(createPineTree(tx, tz, rng, scene));
           }
           break;
         case 'clearing':
@@ -429,7 +425,7 @@ export function generateMountainLevel(scene: THREE.Scene, seed: number = 42): Mo
           for (let i = 0; i < 3; i++) {
             const tx = cellX + rng.range(-12, 12);
             const tz = cellZ + rng.range(-12, 12);
-            trees.push(createPineTree(tx, tz, rng, scene));
+            obstacles.push(createPineTree(tx, tz, rng, scene));
           }
           break;
       }
@@ -561,5 +557,13 @@ export function generateMountainLevel(scene: THREE.Scene, seed: number = 42): Mo
   }
   scene.add(mistGroup);
 
-  return { roads, cabins, restaurants, deliveryPoints, streetlights, obstacles, trees };
+  return {
+    roads,
+    buildings: cabins,
+    restaurants,
+    deliveryPoints,
+    streetlights,
+    obstacles,
+    parkedCars: [],
+  };
 }

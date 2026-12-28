@@ -16,13 +16,10 @@ import { createStreetlight, type StreetlightData } from './Streetlight.ts';
 import { createObstacle, type ObstacleData } from './Obstacle.ts';
 import { createParkedCar, type ParkedCarData } from './ParkedCar.ts';
 import { createPS1Material } from '../graphics/PS1Shader.ts';
+import type { ZoneData } from './Zone.ts';
 
-export interface CityData {
-  roads: RoadNetwork;
+export interface CityData extends ZoneData {
   buildings: BuildingData[];
-  restaurants: RestaurantData[];
-  deliveryPoints: DeliveryPointData[];
-  streetlights: StreetlightData[];
   obstacles: ObstacleData[];
   parkedCars: ParkedCarData[];
 }

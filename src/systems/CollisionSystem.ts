@@ -1,7 +1,7 @@
 import { CAR_WIDTH, CAR_LENGTH, CELL_SIZE, ROAD_WIDTH } from '../config.ts';
 import type { CarPhysics } from '../entities/CarPhysics.ts';
 import type { ZombieManager } from '../entities/ZombieManager.ts';
-import type { CityData } from '../world/CityGenerator.ts';
+import type { ZoneData } from '../world/Zone.ts';
 
 // Collision box fills the cell between roads with a margin so the car
 // doesn't phantom-collide when driving near the road edge
@@ -9,7 +9,7 @@ const CELL_COLLISION_MARGIN = 4.0;
 const CELL_COLLISION_HALF = (CELL_SIZE - ROAD_WIDTH) / 2 - CELL_COLLISION_MARGIN;
 
 export class CollisionSystem {
-  constructor(private city: CityData) {}
+  constructor(private zone: ZoneData) {}
 
   /** Rotation-aware OBB vs AABB collision using Separating Axis Theorem.
    *  Tests 4 axes: world X, world Z, car-local right, car-local forward. */
@@ -81,14 +81,14 @@ export class CollisionSystem {
     const carHalfL = CAR_LENGTH / 2;
 
     // Car vs buildings - use FULL CELL collision box so car can't enter gap
-    for (const b of this.city.buildings) {
+    for (const b of this.zone.buildings) {
       if (this.pushOut(car, b.x, b.z, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.35)) {
         collided = true;
       }
     }
 
     // Car vs obstacles - compute rotated AABB for accurate collision
-    for (const o of this.city.obstacles) {
+    for (const o of this.zone.obstacles) {
       const baseHW = o.width * 0.35;
       const baseHD = o.depth * 0.35;
       const cosO = Math.abs(Math.cos(o.rotation));
@@ -101,21 +101,21 @@ export class CollisionSystem {
     }
 
     // Car vs restaurants - use FULL CELL collision box
-    for (const r of this.city.restaurants) {
+    for (const r of this.zone.restaurants) {
       if (this.pushOut(car, r.x, r.z, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.35)) {
         collided = true;
       }
     }
 
     // Car vs delivery point buildings - use FULL CELL collision box
-    for (const dp of this.city.deliveryPoints) {
+    for (const dp of this.zone.deliveryPoints) {
       if (this.pushOut(car, dp.buildingX, dp.buildingZ, CELL_COLLISION_HALF, CELL_COLLISION_HALF, 0.35)) {
         collided = true;
       }
     }
 
     // Car vs parked cars - compute rotated AABB for accurate collision
-    for (const pc of this.city.parkedCars) {
+    for (const pc of this.zone.parkedCars) {
       const baseHW = pc.width * 0.4;
       const baseHD = pc.depth * 0.4;
       const cosP = Math.abs(Math.cos(pc.rotation));

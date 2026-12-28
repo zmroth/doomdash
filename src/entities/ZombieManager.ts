@@ -14,7 +14,7 @@ import {
   HORDE_SPAWN_RATE,
 } from '../config.ts';
 import { distance2D } from '../utils/math.ts';
-import type { CityData } from '../world/CityGenerator.ts';
+import type { ZoneData } from '../world/Zone.ts';
 
 const NEAR_MISS_RADIUS = 4; // close enough to be scary
 
@@ -30,11 +30,11 @@ export class ZombieManager {
   private hordeDuration = 0;
   private hordeSpawnAccumulator = 0;
 
-  constructor(private scene: THREE.Scene, city: CityData) {
-    this.spawnZombies(city);
+  constructor(private scene: THREE.Scene, zone: ZoneData) {
+    this.spawnZombies(zone);
   }
 
-  private spawnZombies(city: CityData): void {
+  private spawnZombies(zone: ZoneData): void {
     let spawned = 0;
     const maxAttempts = ZOMBIE_COUNT * 10;
     let attempts = 0;
@@ -60,7 +60,7 @@ export class ZombieManager {
 
       // Don't spawn inside buildings
       let insideBuilding = false;
-      for (const b of city.buildings) {
+      for (const b of zone.buildings) {
         if (
           Math.abs(x - b.x) < b.width / 2 + 1 &&
           Math.abs(z - b.z) < b.depth / 2 + 1
@@ -71,7 +71,7 @@ export class ZombieManager {
       }
       if (insideBuilding) continue;
 
-      for (const r of city.restaurants) {
+      for (const r of zone.restaurants) {
         if (
           Math.abs(x - r.x) < r.width / 2 + 1 &&
           Math.abs(z - r.z) < r.depth / 2 + 1

@@ -15,16 +15,25 @@ export interface RestaurantData {
   pickupZ: number;
 }
 
+export interface RestaurantBrand {
+  name: string;
+  color: number;
+  wallColor?: number;
+}
+
 export function createRestaurant(
   x: number,
   z: number,
   cellSize: number,
   index: number,
-  scene: THREE.Scene
+  scene: THREE.Scene,
+  brand: RestaurantBrand = {
+    name: RESTAURANT_NAMES[index % RESTAURANT_NAMES.length],
+    color: RESTAURANT_COLORS[index % RESTAURANT_COLORS.length],
+  }
 ): RestaurantData {
   const group = new THREE.Group();
-  const name = RESTAURANT_NAMES[index % RESTAURANT_NAMES.length];
-  const color = RESTAURANT_COLORS[index % RESTAURANT_COLORS.length];
+  const { name, color } = brand;
 
   const width = cellSize - 12;
   const depth = cellSize - 12;
@@ -32,7 +41,7 @@ export function createRestaurant(
 
   // Main building - slightly lighter so it's visible
   const buildingGeo = new THREE.BoxGeometry(width, height, depth);
-  const buildingMat = createPS1Material(0x333344, 0.08);
+  const buildingMat = createPS1Material(brand.wallColor ?? 0x333344, 0.08);
   const building = new THREE.Mesh(buildingGeo, buildingMat);
   building.position.set(0, height / 2, 0);
   group.add(building);

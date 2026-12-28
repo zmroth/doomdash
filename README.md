@@ -20,6 +20,14 @@ You're an independent contractor. The app pays you to pick up orders from places
 
 Drifts and near misses build combos and buy extra time, and there are power-ups on the road. Look out for sprinters, tanks, screamers that wake everything nearby, the rival driver, and the occasional horde.
 
+## Zones
+
+| Sunset Beach | Pine Peak |
+|---|---|
+| ![Zombies chasing the car past beach houses](docs/sunset-beach.jpg) | ![Driving past pine trees and cabins](docs/pine-peak.jpg) |
+
+You start in Doom City. Sunset Beach unlocks at $500 in total earnings and Pine Peak at $1,500. Your earnings only count when you win a shift, and your progress is saved in your browser. Choose a zone with **Select delivery zone** on the title screen.
+
 ## Controls
 
 | Key | Action |
@@ -46,7 +54,7 @@ Then open http://localhost:5173. `npm run build` puts a static build in `dist/`,
 
 ## How it's built
 
-[three.js](https://threejs.org/), TypeScript and Vite, with no game engine. The city is generated in code, and the PS1 look comes from custom shaders for vertex snapping, dithering and scanlines.
+[three.js](https://threejs.org/), TypeScript and Vite, with no game engine. Every zone is generated in code, and the PS1 look comes from custom shaders for vertex snapping, dithering and scanlines.
 
 | Folder | What's there |
 |---|---|
@@ -55,13 +63,9 @@ Then open http://localhost:5173. `npm run build` puts a static build in `dist/`,
 | `src/entities/` | The car and its physics, zombies, the rival driver |
 | `src/systems/` | Deliveries, noise, tricks, power-ups, collisions |
 | `src/graphics/` | Shaders, camera, rain, effects |
-| `src/world/` | City generation, roads, restaurants |
+| `src/world/` | The three zones, roads, restaurants |
 
 I built it with a lot of help from Claude Code.
-
-## Status
-
-Doom City is the playable zone. Sunset Beach and Pine Peak are in the zone menu but don't work yet, so start with **Accept terms & start shift**.
 
 ## License
 

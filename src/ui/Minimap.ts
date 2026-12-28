@@ -1,5 +1,5 @@
 import { WORLD_SIZE, CELL_SIZE, GRID_SIZE, ROAD_WIDTH } from '../config.ts';
-import type { CityData } from '../world/CityGenerator.ts';
+import type { ZoneData } from '../world/Zone.ts';
 import type { Zombie } from '../entities/Zombie.ts';
 import type { DeliverySystem } from '../systems/DeliverySystem.ts';
 
@@ -15,7 +15,7 @@ export class Minimap {
   private bgCtx: CanvasRenderingContext2D;
   private time = 0;
 
-  constructor(private city: CityData) {
+  constructor(private zone: ZoneData) {
     this.container = document.createElement('div');
     this.container.className = 'minimap';
 
@@ -71,7 +71,7 @@ export class Minimap {
 
     // Buildings - solid dark blocks
     ctx.fillStyle = '#1a1a2a';
-    for (const b of this.city.buildings) {
+    for (const b of this.zone.buildings) {
       const x = b.x * scale - (b.width * scale) / 2;
       const y = b.z * scale - (b.depth * scale) / 2;
       ctx.fillRect(x, y, b.width * scale, b.depth * scale);
@@ -80,14 +80,14 @@ export class Minimap {
     // Building outlines for definition
     ctx.strokeStyle = '#333';
     ctx.lineWidth = 0.5;
-    for (const b of this.city.buildings) {
+    for (const b of this.zone.buildings) {
       const x = b.x * scale - (b.width * scale) / 2;
       const y = b.z * scale - (b.depth * scale) / 2;
       ctx.strokeRect(x, y, b.width * scale, b.depth * scale);
     }
 
     // Restaurants - colored squares
-    for (const r of this.city.restaurants) {
+    for (const r of this.zone.restaurants) {
       ctx.fillStyle = '#' + r.color.toString(16).padStart(6, '0');
       const size = 6;
       ctx.fillRect(r.x * scale - size / 2, r.z * scale - size / 2, size, size);
@@ -95,7 +95,7 @@ export class Minimap {
 
     // Delivery points - blue diamonds
     ctx.fillStyle = '#4488ff';
-    for (const dp of this.city.deliveryPoints) {
+    for (const dp of this.zone.deliveryPoints) {
       const x = dp.buildingX * scale;
       const y = dp.buildingZ * scale;
       ctx.save();

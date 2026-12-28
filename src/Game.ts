@@ -4,13 +4,14 @@ import {
   FOG_NEAR,
   FOG_FAR,
   WORLD_SIZE,
-  ROAD_WIDTH,
+  CAR_LENGTH,
   SWARM_KILL_COUNT,
   SWARM_KILL_RADIUS,
 } from './config.ts';
-import { generateCity, type CityData } from './world/CityGenerator.ts';
-import { generateMountainLevel, type MountainData } from './world/MountainLevelGenerator.ts';
-import { generateBeachLevel, type BeachData } from './world/BeachLevelGenerator.ts';
+import { generateCity } from './world/CityGenerator.ts';
+import type { ZoneData } from './world/Zone.ts';
+import { generateMountainLevel } from './world/MountainLevelGenerator.ts';
+import { generateBeachLevel } from './world/BeachLevelGenerator.ts';
 import { updateStreetlights, resetStreetlightCount } from './world/Streetlight.ts';
 import { LevelManager, type LevelType } from './systems/LevelManager.ts';
 import { TrickSystem } from './systems/TrickSystem.ts';
@@ -73,9 +74,7 @@ export class Game {
   private skyDome!: THREE.Group;
 
   // World
-  private city!: CityData;
-  private mountain!: MountainData;
-  private beach!: BeachData;
+  private zone!: ZoneData;
   private currentLevelType: LevelType = 'city';
 
   // Level Manager
@@ -216,8 +215,7 @@ export class Game {
         this.scene.fog = new THREE.Fog(beachFogColor, FOG_NEAR, FOG_FAR + 50);
         this.scene.background = new THREE.Color(beachFogColor);
 
-        this.beach = generateBeachLevel(this.scene, seed);
-        this.city = this.beach as unknown as CityData;
+        this.zone = generateBeachLevel(this.scene, seed);
         break;
 
       case 'mountain':
@@ -227,8 +225,7 @@ export class Game {
         this.scene.fog = new THREE.Fog(mountainFogColor, FOG_NEAR, FOG_FAR);
         this.scene.background = new THREE.Color(mountainFogColor);
 
-        this.mountain = generateMountainLevel(this.scene, seed);
-        this.city = this.mountain as unknown as CityData;
+        this.zone = generateMountainLevel(this.scene, seed);
         break;
 
       case 'city':
@@ -237,7 +234,7 @@ export class Game {
         this.renderer.setClearColor(FOG_COLOR);
         this.scene.fog = new THREE.Fog(FOG_COLOR, FOG_NEAR, FOG_FAR);
         this.scene.background = new THREE.Color(FOG_COLOR);
-        this.city = generateCity(this.scene, seed);
+        this.zone = generateCity(this.scene, seed);
         break;
     }
 
@@ -245,22 +242,22 @@ export class Game {
     this.player = new PlayerCar(this.scene);
 
     // Zombies
-    this.zombieManager = new ZombieManager(this.scene, this.city);
+    this.zombieManager = new ZombieManager(this.scene, this.zone);
 
     // Rival driver
     this.rivalDriver = new RivalDriver(this.scene);
 
     // Systems
     this.noiseSystem = new NoiseSystem();
-    this.collisionSystem = new CollisionSystem(this.city);
-    this.deliverySystem = new DeliverySystem(this.city, this.hud);
+    this.collisionSystem = new CollisionSystem(this.zone);
+    this.deliverySystem = new DeliverySystem(this.zone, this.hud);
     this.trickSystem = new TrickSystem(this.hud);
     this.powerUpSystem = new PowerUpSystem(this.scene);
     this.driftTrailSystem = new DriftTrailSystem(this.scene);
     this.rainSystem = new RainSystem(this.scene);
     
     // Make streets wet
-    this.rainSystem.makeRoadWet(this.city.roads.roadMeshes || []);
+    this.rainSystem.makeRoadWet(this.zone.roads.roadMeshes);
     
     // Power-up collection callback
     this.powerUpSystem.setOnCollect((type) => {
@@ -268,7 +265,7 @@ export class Game {
     });
 
     // Minimap + GPS Arrow
-    this.minimap = new Minimap(this.city);
+    this.minimap = new Minimap(this.zone);
     this.gpsArrow = new GPSArrow(this.scene);
 
     // Effects
@@ -435,8 +432,9 @@ export class Game {
     // Player
     this.player.update(dt);
 
-    // Clamp player to world bounds
-    const margin = ROAD_WIDTH;
+    // Keep the player inside the boundary walls, but let them use the outer road.
+    // Pickups in the northern row can only be reached from it.
+    const margin = CAR_LENGTH / 2 + 0.75;
     this.player.physics.x = Math.max(margin, Math.min(WORLD_SIZE - margin, this.player.physics.x));
     this.player.physics.z = Math.max(margin, Math.min(WORLD_SIZE - margin, this.player.physics.z));
 
@@ -674,7 +672,7 @@ export class Game {
     updateSkyDome(this.skyDome, this.time);
 
     // Streetlights
-    updateStreetlights(this.city.streetlights, this.time);
+    updateStreetlights(this.zone.streetlights, this.time);
 
     // Rival driver
     this.rivalDriver.update(dt);

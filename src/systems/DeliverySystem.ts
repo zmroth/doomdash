@@ -15,7 +15,7 @@ import {
   TIME_LOW_THRESHOLD,
 } from '../config.ts';
 import { distance2D, clamp, lerp } from '../utils/math.ts';
-import type { CityData } from '../world/CityGenerator.ts';
+import type { ZoneData } from '../world/Zone.ts';
 import type { HUD } from '../ui/HUD.ts';
 
 export type DeliveryState =
@@ -59,7 +59,7 @@ export class DeliverySystem {
   private nextOrderDelay = 0; // dt-based timer to replace setTimeout
 
   constructor(
-    private city: CityData,
+    private zone: ZoneData,
     private hud: HUD
   ) {}
 
@@ -104,11 +104,11 @@ export class DeliverySystem {
       tier = ORDER_TIERS[ORDER_TIERS.length - 1];
     }
 
-    const ri = Math.floor(Math.random() * this.city.restaurants.length);
-    const restaurant = this.city.restaurants[ri];
+    const ri = Math.floor(Math.random() * this.zone.restaurants.length);
+    const restaurant = this.zone.restaurants[ri];
 
     // Pick delivery point: randomly from top 3 farthest for variety
-    const sortedDps = this.city.deliveryPoints
+    const sortedDps = this.zone.deliveryPoints
       .map((dp, i) => ({
         i,
         dist: distance2D(restaurant.x, restaurant.z, dp.x, dp.z),
@@ -117,7 +117,7 @@ export class DeliverySystem {
 
     const pickIdx = isVip ? 0 : Math.floor(Math.random() * Math.min(3, sortedDps.length));
     const dpi = sortedDps[pickIdx].i;
-    const dp = this.city.deliveryPoints[dpi];
+    const dp = this.zone.deliveryPoints[dpi];
 
     const timeLimit = isVip ? 40 : tier.time;
     const payout = isVip
@@ -184,7 +184,7 @@ export class DeliverySystem {
         dist
       );
 
-      const restaurant = this.city.restaurants[this.currentOrder.restaurantIndex];
+      const restaurant = this.zone.restaurants[this.currentOrder.restaurantIndex];
       if (dist < restaurant.pickupRadius) {
         this.state = 'DELIVERING';
         this.hud.addNotification('Food picked up! Deliver it now!');
@@ -208,7 +208,7 @@ export class DeliverySystem {
         dist
       );
 
-      const dp = this.city.deliveryPoints[this.currentOrder.deliveryPointIndex];
+      const dp = this.zone.deliveryPoints[this.currentOrder.deliveryPointIndex];
       if (dist < dp.deliveryRadius) {
         this.completeDelivery();
         return;

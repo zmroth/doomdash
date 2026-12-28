@@ -17,7 +17,8 @@ export function createDeliveryPoint(
   x: number,
   z: number,
   cellSize: number,
-  scene: THREE.Scene
+  scene: THREE.Scene,
+  wallColor: number = 0x2a2a4e
 ): DeliveryPointData {
   const group = new THREE.Group();
 
@@ -27,7 +28,7 @@ export function createDeliveryPoint(
 
   // Tall building - slightly bluish, visible
   const buildingGeo = new THREE.BoxGeometry(width, height, depth);
-  const buildingMat = createPS1Material(0x2a2a4e, 0.1);
+  const buildingMat = createPS1Material(wallColor, 0.1);
   const building = new THREE.Mesh(buildingGeo, buildingMat);
   building.position.set(0, height / 2, 0);
   group.add(building);
